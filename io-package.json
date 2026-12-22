@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "ble-gateway",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "news": {
+      "0.4.1": {
+        "en": "Fixed a scan subscription that stayed active when the `unsubscribe` arrived while the `subscribe` waited for the Bluetooth controller\nFixed a failed `subscribe` that put back a subscription whose own `subscribe` had not finished\nFixed the client throwing on an invalid gateway message, and a subscription that kept sending packets after the client removed it",
+        "de": "Ein Scan-Abo wurde behoben, das aktiv blieb, als das Abo eintraf, während das Abo auf den Bluetooth-Controller wartete\nFehlgeschlagenes Abo behoben, das ein Abo zurückzog, dessen Abo noch nicht beendet war\nProblem behoben, dass der Client eine ungültige Gateway-Meldung ausgab und das Abo Pakete sendete, auch wenn es entfernt wurde",
+        "ru": "Исправлена подписка на сканирование, которая оставалась активной на момент получения сообщения об отказе от подписки, пока подписчик ждал контроллера Bluetooth\nИсправлена ошибка «подписаться», из-за которой подписка, чья подписка еще не была завершена\nИсправлена ошибка, из-за которой клиент выдавал неверное шлюзовое сообщение и подписка продолжала отправлять пакеты после того, как клиент удалил их.",
+        "pt": "Foi corrigida uma assinatura de escaneamento que ficava ativa quando o “descadastramento” chegava e esperava o controle Bluetooth\nCorrigida uma falha de “assinatura” que retornava uma assinatura inacabada\nCorrigido o problema de envio de uma mensagem de gateway inválida e de uma assinatura que enviava pacotes após a remoção",
+        "nl": "Er is een scanabonnement opgelost dat actief bleef toen de 'afmelden' arriveerde, terwijl de 'abonnee' op de Bluetooth-controller wachtte\nEen mislukte 'inschrijving' opgelost waarbij een abonnement werd stopgezet waarvan het eigen abonnement nog niet was afgelopen\nEr is een probleem opgelost waarbij de client een ongeldig gatewaybericht kreeg, en een abonnement waarbij steeds pakketten werden verzonden nadat de client het had verwijderd",
+        "fr": "Correction d'un abonnement au scan qui restait actif au moment de la « désinscription » alors que l' « abonné » attendait la manette Bluetooth\nCorrection d'un « abonnement » qui renvoyait un abonnement dont l' « abonnement » n'était pas terminé\nCorrection d'un message de passerelle non valide par le client et d'un abonnement qui envoyait des paquets même s'il les supprimait",
+        "it": "Risolto un abbonamento di scansione che rimaneva attivo quando arrivava l' «unsubscribe» in attesa del controller Bluetooth\nRisolto un «abbonamento» fallito che ripristinava un abbonamento non terminato\nRisolto il problema con il client che inviava un messaggio gateway non valido e un abbonamento che continuava a inviare pacchetti",
+        "es": "Se ha corregido una suscripción de escaneo que permanecía activa cuando llegaba la «cancelación de suscripción» mientras la «suscripción» esperaba al mando Bluetooth\nSe ha corregido un error de «suscripción» que retrasaba una suscripción cuya «suscripción» no había terminado\nSe corrigió que el cliente lanzara un mensaje de pasarela no válido y una suscripción que seguía enviando paquetes después de que el cliente la eliminara",
+        "pl": "Naprawiono subskrypcję skanowania, która pozostawała aktywna, gdy pojawiło się „rezygnacja z subskrypcji”, podczas gdy „subskrypcja” czekała na kontroler Bluetooth\nNaprawiono nieudaną „subskrypcję”, która odkładała subskrypcję, której własna „subskrypcja” nie została zakończona\nNaprawiono, że klient wrzucał nieprawidłową komunikat bramy i subskrypcję, która wysyłała pakiety po usunięciu go przez klienta",
+        "uk": "Виправлено підписку на сканування, яка залишалася активною, коли «скасувати підписку» надійшло, поки «підписка» чекала контролера Bluetooth\nВиправлено невдалу «підписку», яка повернула підписку, власна «підписка» якої не закінчилася\nВиправлено, що клієнт викидає недійсне повідомлення шлюзу та підписку, яка продовжувала надсилати пакети після того, як клієнт видалив його",
+        "zh-cn": "修复了在 “取消订阅” 到来时 “订阅” 等待蓝牙控制器时扫描订阅保持活动状态的问题\n修复了 “订阅” 失败的问题，该错误会退回自己的 “订阅” 尚未完成的订阅\n修复了客户端抛出无效的网关消息，以及订阅在客户端删除数据包后继续发送数据包的问题"
+      },
       "0.4.0": {
         "en": "GATT proxy: new command `gattWriteAndSubscribe` writes a characteristic and subscribes to another one on the write response, in one step on the own controller and in the app of a remote radio. Matter devices need it for their handshake (BTP). `getStatus` lists it in `features`, `gattConnect` accepts `writeAndSubscribe` to pass over radios that cannot do it\n`unsubscribe` without a subscription id also closes the GATT connections made through remote radios",
         "de": "GATT-Proxy: Der neue Befehl `gattWriteAndSubscribe` schreibt ein Merkmal und abonniert ein anderes in der Write-Antwort, auf dem eigenen Controller und in der App des Funkgeräts. Geräte brauchen es für ihren Handschlag (BTP). `getStatus` listet es in `Features` auf, `GattConnect` akzeptiert `WriteAndSubscribe` für Funkgeräte\n`Abmelden` ohne Abonnement-ID schließt auch die GATT-Verbindungen über Funkgeräte",
@@ -80,19 +93,6 @@
         "pl": "Zaktualizowane pakiety",
         "uk": "Оновлені пакети",
         "zh-cn": "更新的软件包"
-      },
-      "0.1.1": {
-        "en": "Corrected the translations of the 0.1.0 release notes; releases are published to npm with trusted publishing now.",
-        "de": "Die Übersetzungen der Versionshinweise zu 0.1.0 wurden korrigiert; Releases werden jetzt per Trusted Publishing auf npm veröffentlicht.",
-        "ru": "Исправлены переводы примечаний к версии 0.1.0; теперь релизы публикуются в npm с доверенной публикацией.",
-        "pt": "As traduções das notas da versão 0.1.0 foram corrigidas; as versões agora são publicadas no npm com trusted publishing.",
-        "nl": "De vertalingen van de releasenotes van 0.1.0 zijn gecorrigeerd; de releases worden nu gepubliceerd op npm bij Trusted Publishing.",
-        "fr": "Les traductions des notes de version 0.1.0 ont été corrigées ; les versions sont désormais publiées sur npm avec le trusted publishing.",
-        "it": "Sono state corrette le traduzioni delle note di rilascio 0.1.0; ora le versioni vengono pubblicate su npm con il trusted publishing.",
-        "es": "Se corrigieron las traducciones de las notas de la versión 0.1.0; las versiones ahora se publican en npm con Trusted Publishing.",
-        "pl": "Poprawiono tłumaczenia informacji o wersji 0.1.0; wydania są teraz publikowane do npm z zaufanym publikowaniem.",
-        "uk": "Виправлено переклади приміток до випуску 0.1.0; випуски тепер публікуються в npm з довіреною публікацією.",
-        "zh-cn": "更正了 0.1.0 发行说明的翻译；版本现已通过可信发布到 npm。"
       }
     },
     "titleLang": {
