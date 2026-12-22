@@ -139,6 +139,9 @@ export declare class BleGatewayClient {
     private readonly entries;
     private readonly gattConnections;
     private readonly pending;
+    private readonly droppedAt;
+    private readonly latestSubscribe;
+    private subscribeRequests;
     private flushTimer;
     private watching;
     private aliveKnown;
@@ -195,6 +198,10 @@ export declare class BleGatewayClient {
     /** Send the given subscriptions after `delayMs` (joins an already scheduled send). */
     private queueSubscribe;
     private sendSubscribe;
+    /** Tells the gateway to drop a subscription this client removed. */
+    private drop;
+    private droppedRecently;
+    private logInvalid;
     private send;
     private decode;
 }

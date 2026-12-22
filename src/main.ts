@@ -22,6 +22,7 @@ import { readHciInfos } from './lib/hci-info';
 import type { AdapterTimers } from './lib/timers';
 import { GattProxy } from './lib/gatt-proxy';
 import { applyNobleHciPatch } from './lib/noble-hci-patch';
+import { SubscriptionTable } from './lib/subscription-table';
 import { normalizeUuid } from './lib/uuid';
 import { bluetoothControllerUsers, claimBluetoothController, usedBySuffix } from './lib/used-resources';
 import {
@@ -263,6 +264,7 @@ class BleGatewayAdapter extends Adapter {
 
     // key = `${subscriberId}::${subscriptionId}`
     private subscriptions: Map<string, Subscription> = new Map();
+    private readonly subscriptionTable = new SubscriptionTable(this.subscriptions);
     // subscriberIds whose `.alive` foreign state we currently watch
     private watchedAlive: Set<string> = new Set();
     // Active diagnostic-scan collector (admin "scan" button); null when idle.
@@ -1461,40 +1463,37 @@ class BleGatewayAdapter extends Adapter {
 
         const minIntervalMs = Math.max(0, parseInt(msg.minIntervalMs as unknown as string, 10) || 0);
         const key = `${subscriberId}::${msg.subscriptionId}`;
-        const previous = this.subscriptions.get(key);
-        let registered = false;
+        const setup = this.subscriptionTable.begin(key, {
+            subscriberId,
+            subscriptionId: msg.subscriptionId,
+            filter,
+            minIntervalMs,
+            lastSent: new Map(),
+        });
 
         try {
             // Without a controller of its own the remote radios are the only source.
             const hci = this.noController() ? -1 : await this.resolveController();
-            // Register before starting the scan, so an unsubscribe of another
-            // subscriber that runs in the meantime sees us and does not stop
-            // the scan we are about to rely on.
-            this.subscriptions.set(key, {
-                subscriberId,
-                subscriptionId: msg.subscriptionId,
-                filter,
-                minIntervalMs,
-                lastSent: new Map(),
-            });
-            registered = true;
-            if (hci >= 0) {
+            if (hci >= 0 && setup.isCurrent()) {
                 await this.ensureNoble(hci);
                 await this.ensureScanning();
             }
         } catch (e) {
-            if (registered) {
-                if (previous) {
-                    this.subscriptions.set(key, previous);
-                } else {
-                    this.subscriptions.delete(key);
-                }
-                await this.maybeStopScanning().catch(() => undefined);
-            }
+            setup.fail();
+            await this.maybeStopScanning().catch(() => undefined);
             this.log.error(`subscribe failed for ${subscriberId}: ${(e as Error).message}`);
             reply({ error: (e as Error).message });
             return;
         }
+
+        if (!setup.isCurrent()) {
+            // The scan may have started after the unsubscribe checked whether it is still needed
+            await this.maybeStopScanning().catch(() => undefined);
+            this.log.info(`Subscription ${key} was unsubscribed or replaced while it was set up`);
+            reply({ error: 'Unsubscribed or replaced while subscribing' });
+            return;
+        }
+        setup.complete();
 
         await this.watchAlive(subscriberId);
         await this.setStateAsync('info.connection', this.noController() ? this.radios.size > 0 : true, true);

@@ -158,6 +158,11 @@ sendTo('ble-gateway.0', 'subscribe', {
 All filter criteria are AND-combined; within a list the match is OR. An empty
 filter matches **every** device (a warning is logged).
 
+The gateway registers the subscription before it waits for its Bluetooth
+controller. When an `unsubscribe` or a new `subscribe` with the same id arrives
+in that time, the answer is `{ error: 'Unsubscribed or replaced while subscribing' }`
+and the subscription stays removed or replaced.
+
 ### `unsubscribe`
 ```js
 sendTo('ble-gateway.0', 'unsubscribe', { subscriptionId: 'sensors' }); // one
@@ -261,6 +266,10 @@ tells you when the gateway confirmed a subscription or went away.
 Its timeouts run on the adapter's own `setTimeout`/`clearTimeout`, which
 js-controller clears when the adapter stops; a mock adapter in your unit tests
 needs these two methods as well.
+Use one client per gateway in an adapter, and do not send `subscribe` to the
+gateway yourself next to it: the gateway knows the subscriptions by adapter
+instance, and the client unsubscribes every subscription it receives packets
+for but does not know.
 
 ```ts
 import { BleGatewayClient } from './lib/ble-gateway-client';
@@ -326,6 +335,11 @@ service UUID as plain string, like before.
    Placeholder for the next version (at the beginning of the line):
    ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@Apollon77) Fixed a scan subscription that stayed active when the `unsubscribe` arrived while the `subscribe` waited for the Bluetooth controller
+* (@Apollon77) Fixed a failed `subscribe` that put back a subscription whose own `subscribe` had not finished
+* (@Apollon77) Fixed the client throwing on an invalid gateway message, and a subscription that kept sending packets after the client removed it
+
 ### 0.4.0 (2026-12-21)
 * (@GermanBluefox) GATT proxy: new command `gattWriteAndSubscribe` writes a characteristic and subscribes to another one on the write response, in one step on the own controller and in the app of a remote radio. Matter devices need it for their handshake (BTP). `getStatus` lists it in `features`, `gattConnect` accepts `writeAndSubscribe` to pass over radios that cannot do it
 * (@GermanBluefox) `unsubscribe` without a subscription id also closes the GATT connections made through remote radios
