@@ -93,6 +93,30 @@ export interface UnsubscribePayload {
     subscriptionId?: string;
 }
 
+/** Payload of `gateway:advertisements`: what a receiver of another adapter heard (protocol "ble-gateway/1"). */
+export interface GatewayAdvertisementsPayload {
+    /** The receiver within the sending instance: 1 to 64 letters, digits, "_", "-" or ".". */
+    gatewayId: string;
+    /** At most 500. Empty: nothing heard, but still there. */
+    items: {
+        /** MAC address, e.g. "a4:c1:38:12:34:56". */
+        address: string;
+        /** Default "unknown". */
+        addressType?: 'public' | 'random' | 'unknown';
+        /** Signal strength in dBm. */
+        rssi: number;
+        /** The raw AD structures in base64, optionally followed by those of the scan response. */
+        data: string;
+        /** Whether the device accepts connections, if known. */
+        connectable?: boolean;
+    }[];
+}
+
+/** Answer of `gateway:advertisements`. `rejected` items were invalid and skipped. */
+export type GatewayAdvertisementsAnswer =
+    | { error: null; result: { accepted: number; rejected: number } }
+    | { error: { code: 'INVALID_PAYLOAD'; message: string } };
+
 // ---- GATT proxy -------------------------------------------------------------
 // Binary values travel as HEX strings, UUIDs in short/normalized form ("fff1").
 

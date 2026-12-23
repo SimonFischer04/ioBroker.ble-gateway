@@ -45,8 +45,14 @@ import {
 import { noWriteAndSubscribe, RadioGatt } from './lib/radio-gatt';
 import { packetsOf } from './lib/ad-parser';
 import { DuplicateFilter } from './lib/duplicate-filter';
-import { GatewayCommands } from './lib/gateway-protocol';
-import { type GatewayInfo, isSupplierId, SUPPLIER_CHECK_MS, supplierObjectId, SupplierRegistry } from './lib/suppliers';
+import {
+    GATEWAY_ADVERTISEMENTS,
+    type GatewayInfo,
+    isSupplierId,
+    SUPPLIER_CHECK_MS,
+    supplierObjectId,
+    SupplierRegistry,
+} from './lib/suppliers';
 
 interface HciAdapterInfo {
     value: number | string;
@@ -995,7 +1001,7 @@ class BleGatewayAdapter extends Adapter {
             case RADIO_ADVERTISEMENTS:
                 this.handleRadioAdvertisements(obj);
                 break;
-            case GatewayCommands.advertisements:
+            case GATEWAY_ADVERTISEMENTS:
                 await this.handleGatewayAdvertisements(obj);
                 break;
             case RADIO_RESULT:

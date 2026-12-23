@@ -148,11 +148,11 @@ export declare function decodeBase64(value: unknown): Buffer | undefined;
  */
 export declare function parseRadioAdvertisements(payload: unknown): ParsedRadioAdvertisements | RadioError;
 /**
- * Validates one advertisement as a remote radio or a supplier (see suppliers.ts) sends it.
+ * Validates the advertisements a remote radio or a supplier (see suppliers.ts) sends.
  *
- * @param item the item as received
+ * @param items the `items` as received
  */
-export declare function parseItem(item: unknown): Advertisement | undefined;
+export declare function parseItems(items: unknown): Omit<ParsedRadioAdvertisements, 'token'> | RadioError;
 /** A radio is a candidate for gattConnect if it heard the device this recently. */
 export declare const RADIO_HEARD_MS = 30000;
 /**

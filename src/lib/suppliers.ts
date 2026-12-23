@@ -1,6 +1,6 @@
 // Suppliers: other adapters (ioBroker.esphome, ioBroker.shelly, ...) that
 // receive BLE advertisements through hardware of their own and hand them to the
-// gateway with the protocol "ble-gateway/1" (see gateway-protocol.ts).
+// gateway with the protocol "ble-gateway/1" (of ioBroker.ble2).
 //
 //   supplier → gateway  sendTo('ble-gateway.0', 'gateway:advertisements', { gatewayId, items })
 //                       ← { error: null, result: { accepted, rejected } } or { error: { code, message } }
@@ -13,13 +13,12 @@
 // instance that stops.
 
 import { createHash } from 'node:crypto';
-import {
-    MAX_ADVERTISEMENTS_PER_MESSAGE,
-    type GatewayAdvertisementsResult,
-    type GatewayResponse,
-} from './gateway-protocol';
-import { parseItem } from './radios';
+import { parseItems } from './radios';
 import type { Advertisement } from './scanner';
+import type { GatewayAdvertisementsAnswer } from '../types';
+
+/** Advertisements of a supplier (supplier → gateway). */
+export const GATEWAY_ADVERTISEMENTS = 'gateway:advertisements';
 
 /** A gateway that sent nothing for this long is offline. */
 export const SUPPLIER_TIMEOUT_MS = 60000;
@@ -40,7 +39,7 @@ export interface ParsedGatewayAdvertisements {
 /** What a message of a supplier led to. */
 export interface SupplierDelivery {
     /** The answer for the supplier. */
-    response: GatewayResponse<GatewayAdvertisementsResult>;
+    response: GatewayAdvertisementsAnswer;
     /** The full id of the gateway, for `BlePacket.radio`. Missing if the message was refused. */
     id?: string;
     advertisements: Advertisement[];
@@ -68,7 +67,9 @@ interface SupplierEntry extends GatewayInfo {
     lastMessage: number;
 }
 
-function invalid(message: string): GatewayResponse<never> {
+type InvalidMessage = Extract<GatewayAdvertisementsAnswer, { error: object }>;
+
+function invalid(message: string): InvalidMessage {
     return { error: { code: 'INVALID_PAYLOAD', message } };
 }
 
@@ -87,7 +88,7 @@ export function isSupplierId(radio: string): boolean {
  *
  * @param payload the message as received
  */
-export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | GatewayResponse<never> {
+export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | InvalidMessage {
     if (payload == null || typeof payload !== 'object') {
         return invalid('The message must be an object');
     }
@@ -95,23 +96,8 @@ export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdver
     if (typeof gatewayId !== 'string' || !GATEWAY_ID_RE.test(gatewayId)) {
         return invalid('"gatewayId" must consist of 1 to 64 letters, digits, "_", "-" or "."');
     }
-    if (!Array.isArray(items)) {
-        return invalid('"items" must be an array');
-    }
-    if (items.length > MAX_ADVERTISEMENTS_PER_MESSAGE) {
-        return invalid(`"items" must not contain more than ${MAX_ADVERTISEMENTS_PER_MESSAGE} advertisements`);
-    }
-    const advertisements: Advertisement[] = [];
-    let rejected = 0;
-    for (const item of items) {
-        const adv = parseItem(item);
-        if (adv) {
-            advertisements.push(adv);
-        } else {
-            rejected++;
-        }
-    }
-    return { gatewayId, advertisements, rejected };
+    const parsed = parseItems(items);
+    return 'error' in parsed ? invalid(parsed.error) : { gatewayId, ...parsed };
 }
 
 /** Knows the gateways of all suppliers that sent something since the adapter started. */

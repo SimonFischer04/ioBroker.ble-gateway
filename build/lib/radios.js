@@ -30,7 +30,7 @@ exports.instanceOf = instanceOf;
 exports.normalizeAddress = normalizeAddress;
 exports.decodeBase64 = decodeBase64;
 exports.parseRadioAdvertisements = parseRadioAdvertisements;
-exports.parseItem = parseItem;
+exports.parseItems = parseItems;
 exports.chooseRadio = chooseRadio;
 exports.hashKey = hashKey;
 const node_crypto_1 = require("node:crypto");
@@ -233,6 +233,15 @@ function parseRadioAdvertisements(payload) {
     if (typeof token !== 'string' || !token) {
         return { error: '"token" is missing - register first', code: 'UNREGISTERED' };
     }
+    const parsed = parseItems(items);
+    return 'error' in parsed ? parsed : { token, ...parsed };
+}
+/**
+ * Validates the advertisements a remote radio or a supplier (see suppliers.ts) sends.
+ *
+ * @param items the `items` as received
+ */
+function parseItems(items) {
     if (!Array.isArray(items)) {
         return { error: '"items" must be an array', code: 'INVALID_PAYLOAD' };
     }
@@ -253,13 +262,8 @@ function parseRadioAdvertisements(payload) {
             rejected++;
         }
     }
-    return { token, advertisements, rejected };
+    return { advertisements, rejected };
 }
-/**
- * Validates one advertisement as a remote radio or a supplier (see suppliers.ts) sends it.
- *
- * @param item the item as received
- */
 function parseItem(item) {
     if (item == null || typeof item !== 'object') {
         return undefined;

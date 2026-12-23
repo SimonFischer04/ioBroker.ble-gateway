@@ -142,8 +142,7 @@ result of a `connect` drops the link it made.
 
 An adapter that receives advertisements through hardware of its own — ESPHome
 Bluetooth proxies, Shelly devices — can deliver them to the gateway with the
-protocol `ble-gateway/1`: they send `gateway:advertisements`. The types are in
-`src/lib/gateway-protocol.ts`, which has no dependencies and can be copied.
+protocol `ble-gateway/1`: they send `gateway:advertisements`:
 
 ```js
 sendTo('ble-gateway.0', 'gateway:advertisements', {

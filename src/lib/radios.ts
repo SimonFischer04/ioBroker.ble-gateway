@@ -323,6 +323,16 @@ export function parseRadioAdvertisements(payload: unknown): ParsedRadioAdvertise
     if (typeof token !== 'string' || !token) {
         return { error: '"token" is missing - register first', code: 'UNREGISTERED' };
     }
+    const parsed = parseItems(items);
+    return 'error' in parsed ? parsed : { token, ...parsed };
+}
+
+/**
+ * Validates the advertisements a remote radio or a supplier (see suppliers.ts) sends.
+ *
+ * @param items the `items` as received
+ */
+export function parseItems(items: unknown): Omit<ParsedRadioAdvertisements, 'token'> | RadioError {
     if (!Array.isArray(items)) {
         return { error: '"items" must be an array', code: 'INVALID_PAYLOAD' };
     }
@@ -342,15 +352,10 @@ export function parseRadioAdvertisements(payload: unknown): ParsedRadioAdvertise
             rejected++;
         }
     }
-    return { token, advertisements, rejected };
+    return { advertisements, rejected };
 }
 
-/**
- * Validates one advertisement as a remote radio or a supplier (see suppliers.ts) sends it.
- *
- * @param item the item as received
- */
-export function parseItem(item: unknown): Advertisement | undefined {
+function parseItem(item: unknown): Advertisement | undefined {
     if (item == null || typeof item !== 'object') {
         return undefined;
     }

@@ -1,5 +1,7 @@
-import { type GatewayAdvertisementsResult, type GatewayResponse } from './gateway-protocol';
 import type { Advertisement } from './scanner';
+import type { GatewayAdvertisementsAnswer } from '../types';
+/** Advertisements of a supplier (supplier → gateway). */
+export declare const GATEWAY_ADVERTISEMENTS = "gateway:advertisements";
 /** A gateway that sent nothing for this long is offline. */
 export declare const SUPPLIER_TIMEOUT_MS = 60000;
 /** How often the gateways are checked for that. */
@@ -15,7 +17,7 @@ export interface ParsedGatewayAdvertisements {
 /** What a message of a supplier led to. */
 export interface SupplierDelivery {
     /** The answer for the supplier. */
-    response: GatewayResponse<GatewayAdvertisementsResult>;
+    response: GatewayAdvertisementsAnswer;
     /** The full id of the gateway, for `BlePacket.radio`. Missing if the message was refused. */
     id?: string;
     advertisements: Advertisement[];
@@ -36,6 +38,9 @@ export interface GatewayInfo {
     /** How many of them were skipped because another receiver delivered the same packet first. */
     duplicates: number;
 }
+type InvalidMessage = Extract<GatewayAdvertisementsAnswer, {
+    error: object;
+}>;
 /**
  * Whether a radio (see `BlePacket.radio`) is the gateway of a supplier.
  *
@@ -48,7 +53,7 @@ export declare function isSupplierId(radio: string): boolean;
  *
  * @param payload the message as received
  */
-export declare function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | GatewayResponse<never>;
+export declare function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | InvalidMessage;
 /** Knows the gateways of all suppliers that sent something since the adapter started. */
 export declare class SupplierRegistry {
     private readonly gateways;
@@ -82,3 +87,4 @@ export declare class SupplierRegistry {
  * @param id full id of the gateway
  */
 export declare function supplierObjectId(id: string): string;
+export {};

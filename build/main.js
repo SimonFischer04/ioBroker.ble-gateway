@@ -13,7 +13,6 @@ const radios_1 = require("./lib/radios");
 const radio_gatt_1 = require("./lib/radio-gatt");
 const ad_parser_1 = require("./lib/ad-parser");
 const duplicate_filter_1 = require("./lib/duplicate-filter");
-const gateway_protocol_1 = require("./lib/gateway-protocol");
 const suppliers_1 = require("./lib/suppliers");
 const MAC_RE = /^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$/i;
 const ALIVE_PREFIX = 'system.adapter.';
@@ -872,7 +871,7 @@ class BleGatewayAdapter extends adapter_core_1.Adapter {
             case radios_1.RADIO_ADVERTISEMENTS:
                 this.handleRadioAdvertisements(obj);
                 break;
-            case gateway_protocol_1.GatewayCommands.advertisements:
+            case suppliers_1.GATEWAY_ADVERTISEMENTS:
                 await this.handleGatewayAdvertisements(obj);
                 break;
             case radios_1.RADIO_RESULT:

@@ -1,7 +1,7 @@
 "use strict";
 // Suppliers: other adapters (ioBroker.esphome, ioBroker.shelly, ...) that
 // receive BLE advertisements through hardware of their own and hand them to the
-// gateway with the protocol "ble-gateway/1" (see gateway-protocol.ts).
+// gateway with the protocol "ble-gateway/1" (of ioBroker.ble2).
 //
 //   supplier → gateway  sendTo('ble-gateway.0', 'gateway:advertisements', { gatewayId, items })
 //                       ← { error: null, result: { accepted, rejected } } or { error: { code, message } }
@@ -13,13 +13,14 @@
 // message for SUPPLIER_TIMEOUT_MS is offline, and so are all gateways of an
 // instance that stops.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SupplierRegistry = exports.SUPPLIER_CHECK_MS = exports.SUPPLIER_TIMEOUT_MS = void 0;
+exports.SupplierRegistry = exports.SUPPLIER_CHECK_MS = exports.SUPPLIER_TIMEOUT_MS = exports.GATEWAY_ADVERTISEMENTS = void 0;
 exports.isSupplierId = isSupplierId;
 exports.parseGatewayAdvertisements = parseGatewayAdvertisements;
 exports.supplierObjectId = supplierObjectId;
 const node_crypto_1 = require("node:crypto");
-const gateway_protocol_1 = require("./gateway-protocol");
 const radios_1 = require("./radios");
+/** Advertisements of a supplier (supplier → gateway). */
+exports.GATEWAY_ADVERTISEMENTS = 'gateway:advertisements';
 /** A gateway that sent nothing for this long is offline. */
 exports.SUPPLIER_TIMEOUT_MS = 60000;
 /** How often the gateways are checked for that. */
@@ -50,24 +51,8 @@ function parseGatewayAdvertisements(payload) {
     if (typeof gatewayId !== 'string' || !GATEWAY_ID_RE.test(gatewayId)) {
         return invalid('"gatewayId" must consist of 1 to 64 letters, digits, "_", "-" or "."');
     }
-    if (!Array.isArray(items)) {
-        return invalid('"items" must be an array');
-    }
-    if (items.length > gateway_protocol_1.MAX_ADVERTISEMENTS_PER_MESSAGE) {
-        return invalid(`"items" must not contain more than ${gateway_protocol_1.MAX_ADVERTISEMENTS_PER_MESSAGE} advertisements`);
-    }
-    const advertisements = [];
-    let rejected = 0;
-    for (const item of items) {
-        const adv = (0, radios_1.parseItem)(item);
-        if (adv) {
-            advertisements.push(adv);
-        }
-        else {
-            rejected++;
-        }
-    }
-    return { gatewayId, advertisements, rejected };
+    const parsed = (0, radios_1.parseItems)(items);
+    return 'error' in parsed ? invalid(parsed.error) : { gatewayId, ...parsed };
 }
 /** Knows the gateways of all suppliers that sent something since the adapter started. */
 class SupplierRegistry {
