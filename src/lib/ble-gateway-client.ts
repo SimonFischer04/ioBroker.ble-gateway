@@ -75,7 +75,7 @@ export interface BleGatewayPacket {
      * "<instance>:<gatewayId>" for a receiver of another adapter, e.g. "esphome.0:proxy-og".
      */
     radio?: string;
-    /** All radios that recently heard the device, strongest first. Only if a receiver of another adapter is among them. */
+    /** All radios that recently heard the device, strongest first. A packet several of them heard is delivered once. */
     receivers?: { radio: string; rssi: number; ts: number }[];
     /** Whether the device accepts connections (advertising type). */
     connectable?: boolean;

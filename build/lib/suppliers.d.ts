@@ -38,8 +38,6 @@ export declare function parseGatewayAdvertisements(payload: unknown): ParsedGate
 /** Knows the gateways of all suppliers that sent something since the adapter started. */
 export declare class SupplierRegistry {
     private readonly gateways;
-    /** Gateways seen since the adapter started, offline ones included. */
-    get size(): number;
     /** Whether a gateway is online: any, or any of one instance. */
     hasConnected(sender?: string): boolean;
     get(id: string): GatewayInfo | undefined;

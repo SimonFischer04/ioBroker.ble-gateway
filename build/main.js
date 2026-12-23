@@ -756,8 +756,8 @@ class BleGatewayAdapter extends adapter_core_1.Adapter {
             return;
         }
         const now = Date.now();
-        // Without suppliers there is nothing to compare: everything is delivered as before.
-        if (this.suppliers.size && this.duplicates.isDuplicate(adv, radio, now)) {
+        // The same packet heard by several receivers goes out once, whoever they are
+        if (this.duplicates.isDuplicate(adv, radio, now)) {
             this.suppliers.countDuplicate(radio);
             return;
         }
@@ -776,18 +776,12 @@ class BleGatewayAdapter extends adapter_core_1.Adapter {
             this.deliver(sub, adv, now, radio, receivers);
         }
     }
-    // Who heard the device lately, strongest first - if a supplier is among them,
-    // because then a packet stands for the copies that were dropped.
+    // Who heard the device lately, strongest first: a packet stands for the copies that were dropped.
     receiversOf(heard, now) {
-        const list = [];
-        let supplier = false;
-        for (const [radio, { rssi, ts }] of heard) {
-            if (now - ts <= radios_1.RADIO_HEARD_MS) {
-                list.push({ radio, rssi, ts });
-                supplier ||= (0, suppliers_1.isSupplierId)(radio);
-            }
-        }
-        return supplier ? list.sort((a, b) => b.rssi - a.rssi) : undefined;
+        return [...heard]
+            .filter(([, { ts }]) => now - ts <= radios_1.RADIO_HEARD_MS)
+            .map(([radio, { rssi, ts }]) => ({ radio, rssi, ts }))
+            .sort((a, b) => b.rssi - a.rssi);
     }
     matchFilter(f, adv) {
         if (f.macs && f.macs.length) {
@@ -826,10 +820,8 @@ class BleGatewayAdapter extends adapter_core_1.Adapter {
             rssi: adv.rssi,
             ts,
             radio,
+            receivers,
         };
-        if (receivers) {
-            packet.receivers = receivers;
-        }
         if (adv.connectable !== undefined) {
             packet.connectable = adv.connectable;
         }

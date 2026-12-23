@@ -172,14 +172,8 @@ sendTo('ble-gateway.0', 'gateway:advertisements', {
   a hash appended, so that `a.b` and `a_b` do not share an object. The channel's
   name is the full id. `getStatus` lists the receivers in `gateways`, with the
   number of `advertisements` and `duplicates`.
-- **Several receivers, one packet**: the first copy is delivered at once. A copy
-  another receiver delivers within 1 s is dropped if it says nothing new (name,
-  UUIDs, TX power, service and manufacturer data). The signals are not lost:
-  `receivers` of the next packet lists every radio that heard the device in the
-  last 30 s. A receiver that hears a packet again delivers it again. The filter
-  only compares with receivers of other adapters: packets of remote radios (apps)
-  are never dropped, and the own controller and apps deliver next to each other
-  as before.
+- A packet that several receivers hear is delivered once, see
+  [below](#receiving-packets--blepacket-gateway--your-adapter).
 - These receivers do not connect devices (GATT) yet.
 
 ## Message protocol (for adapter authors)
@@ -231,9 +225,9 @@ Implement a `message` handler in your adapter. Binary fields arrive as **HEX str
     ts: 1717000000000,
     radio: 'local',                            // or the id of the remote radio that heard it (0.3.0),
                                                // or 'esphome.0:proxy-og' for a receiver of another adapter
-    receivers: [                               // only if a receiver of another adapter heard the device:
-        { radio: 'esphome.0:proxy-og', rssi: -58, ts: 1717000000000 }, // all radios of the last 30 s,
-        { radio: 'local', rssi: -67, ts: 1717000000000 }               // strongest first
+    receivers: [                               // all that heard the device in the last 30 s, strongest first
+        { radio: 'esphome.0:proxy-og', rssi: -58, ts: 1717000000000 },
+        { radio: 'local', rssi: -67, ts: 1717000000000 }
     ],
     connectable: true,
     localName: 'Govee_1234',
@@ -244,6 +238,16 @@ Implement a `message` handler in your adapter. Binary fields arrive as **HEX str
     serviceData: [{ uuid: 'fff0', data: '...' }] // data = HEX
 }
 ```
+
+**Several receivers, one packet**: the first copy is delivered at once; the same
+packet from another receiver within 1 s is dropped. That holds for all receivers
+alike — the own controller, remote radios and receivers of other adapters. The
+signals are not lost: `receivers` of the next packet has them. A receiver that
+hears a packet again delivers it again, because the device repeated it. Name,
+UUIDs, service data and manufacturer data have to be equal. noble does not hand
+out the bytes the own controller received: it adds what earlier packets of the
+device said (e.g. the name) and has only the last manufacturer data block. Where
+that makes a difference, the packet counts as another one and goes out as well.
 
 Some devices put several manufacturer data blocks into one advertisement: a Govee
 H5075 sends its measurement and then an iBeacon. `manufacturerData` is the last
@@ -394,7 +398,8 @@ service UUID as plain string, like before.
    ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements` (protocol `ble-gateway/1`). Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`, a packet several receivers heard only once, and the signal of all of them in `blePacket.receivers`. New states `gateways.<id>.connected`
+* (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements` (protocol `ble-gateway/1`). Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`. New states `gateways.<id>.connected`
+* (@SimonFischer04) A packet that several receivers hear (own controller, remote radios, receivers of other adapters) is delivered only once. `blePacket.receivers` has the signal of all of them
 * (@SimonFischer04) Advertisements with several manufacturer data blocks (e.g. Govee H5075) keep all of them in `blePacket.manufacturerDataBlocks`, and the filter `manufacturerId` matches any of them
 
 ### 0.4.1 (2026-12-22)

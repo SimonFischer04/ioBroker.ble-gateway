@@ -868,8 +868,8 @@ class BleGatewayAdapter extends Adapter {
             return;
         }
         const now = Date.now();
-        // Without suppliers there is nothing to compare: everything is delivered as before.
-        if (this.suppliers.size && this.duplicates.isDuplicate(adv, radio, now)) {
+        // The same packet heard by several receivers goes out once, whoever they are
+        if (this.duplicates.isDuplicate(adv, radio, now)) {
             this.suppliers.countDuplicate(radio);
             return;
         }
@@ -889,18 +889,12 @@ class BleGatewayAdapter extends Adapter {
         }
     }
 
-    // Who heard the device lately, strongest first - if a supplier is among them,
-    // because then a packet stands for the copies that were dropped.
-    private receiversOf(heard: Map<string, HeardEntry>, now: number): BleReceiver[] | undefined {
-        const list: BleReceiver[] = [];
-        let supplier = false;
-        for (const [radio, { rssi, ts }] of heard) {
-            if (now - ts <= RADIO_HEARD_MS) {
-                list.push({ radio, rssi, ts });
-                supplier ||= isSupplierId(radio);
-            }
-        }
-        return supplier ? list.sort((a, b) => b.rssi - a.rssi) : undefined;
+    // Who heard the device lately, strongest first: a packet stands for the copies that were dropped.
+    private receiversOf(heard: Map<string, HeardEntry>, now: number): BleReceiver[] {
+        return [...heard]
+            .filter(([, { ts }]) => now - ts <= RADIO_HEARD_MS)
+            .map(([radio, { rssi, ts }]) => ({ radio, rssi, ts }))
+            .sort((a, b) => b.rssi - a.rssi);
     }
 
     private matchFilter(f: BleFilter, adv: Advertisement): boolean {
@@ -935,13 +929,7 @@ class BleGatewayAdapter extends Adapter {
         return true;
     }
 
-    private deliver(
-        sub: Subscription,
-        adv: Advertisement,
-        ts: number,
-        radio: string,
-        receivers: BleReceiver[] | undefined,
-    ): void {
+    private deliver(sub: Subscription, adv: Advertisement, ts: number, radio: string, receivers: BleReceiver[]): void {
         const packet: BlePacket = {
             subscriptionId: sub.subscriptionId,
             address: adv.address,
@@ -949,10 +937,8 @@ class BleGatewayAdapter extends Adapter {
             rssi: adv.rssi,
             ts,
             radio,
+            receivers,
         };
-        if (receivers) {
-            packet.receivers = receivers;
-        }
         if (adv.connectable !== undefined) {
             packet.connectable = adv.connectable;
         }

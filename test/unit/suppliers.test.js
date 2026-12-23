@@ -158,28 +158,30 @@ describe('DuplicateFilter', () => {
         expect(filter.isDuplicate(P1, B, 100 + DUPLICATE_WINDOW_MS)).to.equal(false);
     });
 
-    it('passes a copy that says more, e.g. the name, and drops one that says less', () => {
+    it('treats all receivers alike: own controller, apps, other adapters', () => {
+        const all = ['local', 'tablet', 'phone', A, B];
+        for (const first of all) {
+            for (const second of all.filter(r => r !== first)) {
+                const f = new DuplicateFilter();
+                expect(f.isDuplicate(P1, first, 0), first).to.equal(false);
+                expect(f.isDuplicate(P1, second, 100), `${first}, ${second}`).to.equal(true);
+            }
+        }
+    });
+
+    it('recognizes a packet of noble: UUIDs without leading zeros, TX power of the controller', () => {
+        const sent = packet(ad(0x03, 'ff00'), ad(0x16, '1a1801'));
+        filter.isDuplicate({ ...sent, serviceUuids: ['ff'], txPowerLevel: 127 }, 'local', 0);
+        expect(filter.isDuplicate(sent, A, 100)).to.equal(true);
+    });
+
+    it('ignores what the receiver measured, not what the device sent', () => {
         const named = packet(ad(0xff, GOVEE), ad(0x09, Buffer.from('GVH5075').toString('hex')));
-        expect(filter.isDuplicate(P1, A, 0)).to.equal(false);
-        expect(filter.isDuplicate(named, B, 100)).to.equal(false);
-        expect(filter.isDuplicate(named, A, 200)).to.equal(true);
-        expect(filter.isDuplicate(P1, 'esphome.0:c', 200)).to.equal(true);
-    });
-
-    it('compares the own controller with suppliers', () => {
-        filter.isDuplicate(P1, A, 0);
-        expect(filter.isDuplicate(P1, 'local', 100)).to.equal(true);
-        filter.isDuplicate(P2, 'local', 200);
-        expect(filter.isDuplicate(P2, A, 300)).to.equal(true);
-    });
-
-    it('never drops what an app delivers, and nothing between apps and the own controller', () => {
-        filter.isDuplicate(P1, A, 0);
-        expect(filter.isDuplicate(P1, 'tablet', 100)).to.equal(false);
-        filter.isDuplicate(P2, 'tablet', 200);
-        expect(filter.isDuplicate(P2, 'local', 300)).to.equal(false);
-        expect(filter.isDuplicate(P2, 'tablet-2', 300)).to.equal(false);
-        expect(filter.isDuplicate(P2, A, 300)).to.equal(true);
+        filter.isDuplicate(named, A, 0);
+        expect(filter.isDuplicate({ ...named, rssi: -90, connectable: true, addressType: 'unknown' }, B, 100)).to.equal(
+            true,
+        );
+        expect(filter.isDuplicate(P1, B, 100)).to.equal(false);
     });
 
     it('forgets devices whose packets left the window', () => {

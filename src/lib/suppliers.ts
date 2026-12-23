@@ -105,11 +105,6 @@ export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdver
 export class SupplierRegistry {
     private readonly gateways = new Map<string, SupplierEntry>();
 
-    /** Gateways seen since the adapter started, offline ones included. */
-    public get size(): number {
-        return this.gateways.size;
-    }
-
     /** Whether a gateway is online: any, or any of one instance. */
     public hasConnected(sender?: string): boolean {
         for (const g of this.gateways.values()) {

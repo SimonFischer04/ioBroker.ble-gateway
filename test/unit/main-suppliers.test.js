@@ -231,33 +231,29 @@ describe('suppliers in the adapter', () => {
     });
 
     describe('remote radios (apps)', () => {
-        it('deliver the same packets as before while there is no supplier', async () => {
+        it('follow the same rule: one packet, the signal of all receivers', async () => {
             await subscribe('ble.0', { macs: [ADDRESS] });
             const tablet = await registerApp('tablet');
             const phone = await registerApp('phone');
-            const plain = { address: ADDRESS, rssi: -60, data: ad(0xff, GOVEE).toString('base64') };
-            expect(await tablet([plain])).to.deep.equal({ ok: true, accepted: 1, rejected: 0 });
-            await phone([plain]);
+            expect(await tablet([h5075(-60)])).to.deep.equal({ ok: true, accepted: 1, rejected: 0 });
+            await phone([h5075(-50)]);
+            await deliver('esphome.0', 'a', [h5075(-80)]);
+            await tablet([h5075(-61)]);
             const got = packets('ble.0');
-            expect(got.map(p => p.radio)).to.deep.equal(['tablet', 'phone']);
-            expect(got[0]).to.have.all.keys(
-                'subscriptionId',
-                'address',
-                'addressType',
-                'rssi',
-                'ts',
-                'radio',
-                'manufacturerData',
-            );
+            expect(got.map(p => p.radio)).to.deep.equal(['tablet', 'tablet']);
+            expect(got[1].receivers.map(r => [r.radio, r.rssi])).to.deep.equal([
+                ['phone', -50],
+                ['tablet', -61],
+                ['esphome.0:a', -80],
+            ]);
         });
 
-        it('keep all their packets next to a supplier', async () => {
+        it('get their copy dropped after a supplier as well', async () => {
             await subscribe('ble.0', { macs: [ADDRESS] });
             const tablet = await registerApp('tablet');
             await deliver('esphome.0', 'a', [h5075(-80)]);
             await tablet([h5075(-60)]);
-            await deliver('esphome.0', 'b', [h5075(-70)]);
-            expect(packets('ble.0').map(p => p.radio)).to.deep.equal(['esphome.0:a', 'tablet']);
+            expect(packets('ble.0').map(p => p.radio)).to.deep.equal(['esphome.0:a']);
         });
 
         it('are still awaited for a gattConnect when only a supplier hears the device', async () => {

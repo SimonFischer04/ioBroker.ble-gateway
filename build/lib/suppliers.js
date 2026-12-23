@@ -72,10 +72,6 @@ function parseGatewayAdvertisements(payload) {
 /** Knows the gateways of all suppliers that sent something since the adapter started. */
 class SupplierRegistry {
     gateways = new Map();
-    /** Gateways seen since the adapter started, offline ones included. */
-    get size() {
-        return this.gateways.size;
-    }
     /** Whether a gateway is online: any, or any of one instance. */
     hasConnected(sender) {
         for (const g of this.gateways.values()) {

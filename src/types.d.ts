@@ -49,8 +49,8 @@ export interface BlePacket {
     radio?: string;
     /**
      * Every radio that heard the device in the last 30 s with the signal it
-     * measured last, strongest first. Only if a receiver of another adapter is
-     * among them: the copies the other radios receive of a packet are not delivered.
+     * measured last, strongest first. A packet several radios heard is delivered
+     * once, so this is where the signal of the others is.
      */
     receivers?: BleReceiver[];
     /** Whether the device accepts connections (advertising type). */
