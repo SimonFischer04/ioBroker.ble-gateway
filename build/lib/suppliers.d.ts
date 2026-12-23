@@ -1,4 +1,4 @@
-import { type GatewayAdvertisementsResult, type GatewayInfo, type GatewayResponse } from './gateway-protocol';
+import { type GatewayAdvertisementsResult, type GatewayResponse } from './gateway-protocol';
 import type { Advertisement } from './scanner';
 /** A gateway that sent nothing for this long is offline. */
 export declare const SUPPLIER_TIMEOUT_MS = 60000;
@@ -21,6 +21,20 @@ export interface SupplierDelivery {
     advertisements: Advertisement[];
     /** The gateway was offline or unknown before this message. */
     cameOnline: boolean;
+}
+/** A gateway as `getStatus` lists it. */
+export interface GatewayInfo {
+    /** "<sender>:<gatewayId>", as in `BlePacket.radio`. */
+    id: string;
+    /** The instance that delivers the advertisements, e.g. "esphome.0". */
+    sender: string;
+    connected: boolean;
+    /** When the last advertisement came. */
+    lastAdvertisement?: number;
+    /** Advertisements received since the adapter started. */
+    advertisements: number;
+    /** How many of them were skipped because another receiver delivered the same packet first. */
+    duplicates: number;
 }
 /**
  * Whether a radio (see `BlePacket.radio`) is the gateway of a supplier.

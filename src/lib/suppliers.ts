@@ -16,7 +16,6 @@ import { createHash } from 'node:crypto';
 import {
     MAX_ADVERTISEMENTS_PER_MESSAGE,
     type GatewayAdvertisementsResult,
-    type GatewayInfo,
     type GatewayResponse,
 } from './gateway-protocol';
 import { parseItem } from './radios';
@@ -49,8 +48,22 @@ export interface SupplierDelivery {
     cameOnline: boolean;
 }
 
-interface SupplierEntry extends GatewayInfo {
+/** A gateway as `getStatus` lists it. */
+export interface GatewayInfo {
+    /** "<sender>:<gatewayId>", as in `BlePacket.radio`. */
+    id: string;
+    /** The instance that delivers the advertisements, e.g. "esphome.0". */
     sender: string;
+    connected: boolean;
+    /** When the last advertisement came. */
+    lastAdvertisement?: number;
+    /** Advertisements received since the adapter started. */
+    advertisements: number;
+    /** How many of them were skipped because another receiver delivered the same packet first. */
+    duplicates: number;
+}
+
+interface SupplierEntry extends GatewayInfo {
     /** When it last sent anything, empty items included. */
     lastMessage: number;
 }
@@ -136,13 +149,10 @@ export class SupplierRegistry {
         if (!gateway) {
             gateway = {
                 id,
-                type: 'remote',
                 sender,
                 connected: false,
                 advertisements: 0,
                 duplicates: 0,
-                connect: false,
-                features: [],
                 lastMessage: now,
             };
             this.gateways.set(id, gateway);

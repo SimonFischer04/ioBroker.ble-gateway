@@ -101,13 +101,10 @@ class SupplierRegistry {
         if (!gateway) {
             gateway = {
                 id,
-                type: 'remote',
                 sender,
                 connected: false,
                 advertisements: 0,
                 duplicates: 0,
-                connect: false,
-                features: [],
                 lastMessage: now,
             };
             this.gateways.set(id, gateway);

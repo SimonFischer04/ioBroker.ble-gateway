@@ -89,14 +89,11 @@ describe('SupplierRegistry', () => {
         expect(reg.info()).to.deep.equal([
             {
                 id: 'esphome.0:proxy-og',
-                type: 'remote',
                 sender: 'esphome.0',
                 connected: true,
                 lastAdvertisement: 1000,
                 advertisements: 1,
                 duplicates: 0,
-                connect: false,
-                features: [],
             },
         ]);
     });

@@ -45,8 +45,8 @@ import {
 import { noWriteAndSubscribe, RadioGatt } from './lib/radio-gatt';
 import { packetsOf } from './lib/ad-parser';
 import { DuplicateFilter } from './lib/duplicate-filter';
-import { GatewayCommands, type GatewayInfo } from './lib/gateway-protocol';
-import { isSupplierId, SUPPLIER_CHECK_MS, supplierObjectId, SupplierRegistry } from './lib/suppliers';
+import { GatewayCommands } from './lib/gateway-protocol';
+import { type GatewayInfo, isSupplierId, SUPPLIER_CHECK_MS, supplierObjectId, SupplierRegistry } from './lib/suppliers';
 
 interface HciAdapterInfo {
     value: number | string;
@@ -1201,7 +1201,7 @@ class BleGatewayAdapter extends Adapter {
             this.log.info(`Gateway ${gateway.id} is offline (${reason})`);
             await this.supplierStates(gateway);
         }
-        for (const sender of new Set(gone.map(g => g.sender!))) {
+        for (const sender of new Set(gone.map(g => g.sender))) {
             await this.maybeUnwatch(sender);
         }
     }
