@@ -23,7 +23,7 @@ export interface BleFilter {
     serviceUuids?: string[];
     /** Match if the advertised local name starts with any of these (case-insensitive). */
     namePrefixes?: string[];
-    /** Match if the manufacturer company id (LE, first two bytes of manufacturerData) equals this. */
+    /** Match if the company id (LE, first two bytes) of any manufacturer data block equals this. */
     manufacturerId?: number;
 }
 
@@ -42,10 +42,17 @@ export interface BlePacket {
     ts: number;
     /**
      * Which radio heard it: "local" for the gateway's own controller, otherwise
-     * the id of a remote radio (an app that registered as one). Gateways before
-     * 0.3.0 do not send it.
+     * the id of a remote radio (an app that registered as one) or
+     * "<instance>:<gatewayId>" for a receiver of another adapter, e.g.
+     * "esphome.0:proxy-og". Gateways before 0.3.0 do not send it.
      */
     radio?: string;
+    /**
+     * Every radio that heard the device in the last 30 s with the signal it
+     * measured last, strongest first. Only if a receiver of another adapter is
+     * among them: the copies the other radios receive of a packet are not delivered.
+     */
+    receivers?: BleReceiver[];
     /** Whether the device accepts connections (advertising type). */
     connectable?: boolean;
     localName?: string;
@@ -53,8 +60,22 @@ export interface BlePacket {
     serviceUuids?: string[];
     /** HEX string of the raw manufacturer data, or undefined if none. */
     manufacturerData?: string;
+    /**
+     * HEX strings of all manufacturer data blocks in the order received, only if the
+     * advertisement has several. `manufacturerData` is the last of them.
+     */
+    manufacturerDataBlocks?: string[];
     /** Service data entries, each `data` field is a HEX string. */
     serviceData?: { uuid: string; data: string }[];
+}
+
+/** A radio that heard a device, see `BlePacket.receivers`. */
+export interface BleReceiver {
+    /** As in `BlePacket.radio`. */
+    radio: string;
+    rssi: number;
+    /** Date.now() when it last heard the device. */
+    ts: number;
 }
 
 /** Payload of a `subscribe` message (subscriber → gateway). */

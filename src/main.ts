@@ -4,6 +4,7 @@ import type {
     BleFilter,
     BleGatewayAdapterConfig,
     BlePacket,
+    BleReceiver,
     ControllerInfo,
     GattCharPayload,
     GattConnectPayload,
@@ -42,6 +43,9 @@ import {
     type RemoteRadio,
 } from './lib/radios';
 import { noWriteAndSubscribe, RadioGatt } from './lib/radio-gatt';
+import { DuplicateFilter, manufacturerBlocks } from './lib/duplicate-filter';
+import { GatewayCommands, type GatewayInfo } from './lib/gateway-protocol';
+import { isSupplierId, SUPPLIER_CHECK_MS, supplierObjectId, SupplierRegistry } from './lib/suppliers';
 
 interface HciAdapterInfo {
     value: number | string;
@@ -280,6 +284,12 @@ class BleGatewayAdapter extends Adapter {
     // Radios the user allowed to connect devices (`radios.<id>.allowGatt`).
     private readonly gattAllowed = new Set<string>();
     private heardTimer: ioBroker.Interval | undefined;
+    // Receivers of other adapters, e.g. ESPHome Bluetooth proxies (see lib/suppliers.ts).
+    private readonly suppliers = new SupplierRegistry();
+    private readonly duplicates = new DuplicateFilter();
+    private supplierTimer: ioBroker.Interval | undefined;
+    // The state writes of the suppliers, one after another.
+    private supplierWrites: Promise<void> = Promise.resolve();
 
     // GATT connections on behalf of other instances.
     private readonly gatt: GattProxy;
@@ -351,6 +361,17 @@ class BleGatewayAdapter extends Adapter {
         for (const id of Object.keys(radioStates || {})) {
             await this.setForeignStateAsync(id, false, true).catch(() => undefined);
         }
+        // The same for the receivers of other adapters, unless one has delivered something meanwhile.
+        const isOnline = (stateId: string): boolean =>
+            this.suppliers
+                .info()
+                .some(g => g.connected && stateId === `${this.namespace}.gateways.${supplierObjectId(g.id)}.connected`);
+        const gatewayStates = await this.getStatesAsync('gateways.*.connected').catch(() => ({}));
+        for (const id of Object.keys(gatewayStates || {})) {
+            if (!isOnline(id)) {
+                await this.setForeignStateAsync(id, false, true).catch(() => undefined);
+            }
+        }
         // Which radios may connect devices: the user's decision, kept in `radios.<id>.allowGatt`.
         const allowed: Record<string, ioBroker.State | null | undefined> = await this.getStatesAsync(
             'radios.*.allowGatt',
@@ -362,6 +383,9 @@ class BleGatewayAdapter extends Adapter {
         }
         await this.subscribeStatesAsync('radios.*.allowGatt');
         this.heardTimer = this.setInterval(() => this.pruneHeard(), RADIO_HEARD_MS);
+        this.supplierTimer = this.setInterval(() => {
+            void this.suppliersGone(this.suppliers.expire(), 'no message for 60 s');
+        }, SUPPLIER_CHECK_MS);
 
         if (this.noController()) {
             this.log.info('ble-gateway ready — no Bluetooth controller of its own, only remote radios.');
@@ -400,6 +424,10 @@ class BleGatewayAdapter extends Adapter {
         if (this.heardTimer) {
             this.clearInterval(this.heardTimer);
             this.heardTimer = undefined;
+        }
+        if (this.supplierTimer) {
+            this.clearInterval(this.supplierTimer);
+            this.supplierTimer = undefined;
         }
         this.radioGatt.clear();
         // Tell the apps at once rather than letting them find out from `alive`.
@@ -470,6 +498,7 @@ class BleGatewayAdapter extends Adapter {
         if (closed) {
             this.log.info(`${clientId} is no longer alive — closed its ${closed} GATT connection(s)`);
         }
+        await this.suppliersGone(this.suppliers.senderGone(clientId), `${clientId} stopped`);
         await this.maybeUnwatch(clientId);
     }
 
@@ -659,9 +688,14 @@ class BleGatewayAdapter extends Adapter {
         }
     }
 
-    // Stop watching an instance once it has neither subscriptions nor GATT connections.
+    // Stop watching an instance once it has neither subscriptions nor GATT connections nor delivers advertisements.
     private async maybeUnwatch(clientId: string): Promise<void> {
-        if (!this.hasSubscriber(clientId) && !this.gatt.hasOwner(clientId) && !this.radioGatt.hasOwner(clientId)) {
+        if (
+            !this.hasSubscriber(clientId) &&
+            !this.gatt.hasOwner(clientId) &&
+            !this.radioGatt.hasOwner(clientId) &&
+            !this.suppliers.hasConnected(clientId)
+        ) {
             await this.unwatchAlive(clientId);
         }
     }
@@ -804,8 +838,8 @@ class BleGatewayAdapter extends Adapter {
         this.dispatch(adv, LOCAL_RADIO);
     }
 
-    // An advertisement of any radio, the own controller's or a remote one's:
-    // to the diagnostic scan and to every matching subscription.
+    // An advertisement of any radio, the own controller's, a remote one's or a
+    // supplier's: to the diagnostic scan and to every matching subscription.
     private dispatch(adv: Advertisement, radio: string): void {
         let heard = this.heard.get(adv.address);
         if (!heard) {
@@ -834,6 +868,12 @@ class BleGatewayAdapter extends Adapter {
             return;
         }
         const now = Date.now();
+        // Without suppliers there is nothing to compare: everything is delivered as before.
+        if (this.suppliers.size && this.duplicates.isDuplicate(adv, radio, now)) {
+            this.suppliers.countDuplicate(radio);
+            return;
+        }
+        const receivers = this.receiversOf(heard, now);
         for (const sub of this.subscriptions.values()) {
             if (!this.matchFilter(sub.filter, adv)) {
                 continue;
@@ -845,8 +885,22 @@ class BleGatewayAdapter extends Adapter {
                 }
                 sub.lastSent.set(adv.address, now);
             }
-            this.deliver(sub, adv, now, radio);
+            this.deliver(sub, adv, now, radio, receivers);
         }
+    }
+
+    // Who heard the device lately, strongest first - if a supplier is among them,
+    // because then a packet stands for the copies that were dropped.
+    private receiversOf(heard: Map<string, HeardEntry>, now: number): BleReceiver[] | undefined {
+        const list: BleReceiver[] = [];
+        let supplier = false;
+        for (const [radio, { rssi, ts }] of heard) {
+            if (now - ts <= RADIO_HEARD_MS) {
+                list.push({ radio, rssi, ts });
+                supplier ||= isSupplierId(radio);
+            }
+        }
+        return supplier ? list.sort((a, b) => b.rssi - a.rssi) : undefined;
     }
 
     private matchFilter(f: BleFilter, adv: Advertisement): boolean {
@@ -873,15 +927,21 @@ class BleGatewayAdapter extends Adapter {
             }
         }
         if (f.manufacturerId !== undefined) {
-            const md = adv.manufacturerData;
-            if (!md || md.length < 2 || md.readUInt16LE(0) !== f.manufacturerId) {
+            const wanted = f.manufacturerId;
+            if (!manufacturerBlocks(adv).some(md => md.length >= 2 && md.readUInt16LE(0) === wanted)) {
                 return false;
             }
         }
         return true;
     }
 
-    private deliver(sub: Subscription, adv: Advertisement, ts: number, radio: string): void {
+    private deliver(
+        sub: Subscription,
+        adv: Advertisement,
+        ts: number,
+        radio: string,
+        receivers: BleReceiver[] | undefined,
+    ): void {
         const packet: BlePacket = {
             subscriptionId: sub.subscriptionId,
             address: adv.address,
@@ -890,6 +950,9 @@ class BleGatewayAdapter extends Adapter {
             ts,
             radio,
         };
+        if (receivers) {
+            packet.receivers = receivers;
+        }
         if (adv.connectable !== undefined) {
             packet.connectable = adv.connectable;
         }
@@ -904,6 +967,9 @@ class BleGatewayAdapter extends Adapter {
         }
         if (adv.manufacturerData) {
             packet.manufacturerData = adv.manufacturerData.toString('hex');
+        }
+        if (adv.manufacturerDataBlocks) {
+            packet.manufacturerDataBlocks = adv.manufacturerDataBlocks.map(block => block.toString('hex'));
         }
         if (adv.serviceData) {
             packet.serviceData = adv.serviceData.map(sd => ({ uuid: sd.uuid, data: sd.data.toString('hex') }));
@@ -932,6 +998,9 @@ class BleGatewayAdapter extends Adapter {
             case RADIO_ADVERTISEMENTS:
                 this.handleRadioAdvertisements(obj);
                 break;
+            case GatewayCommands.advertisements:
+                await this.handleGatewayAdvertisements(obj);
+                break;
             case RADIO_RESULT:
             case RADIO_NOTIFY:
             case RADIO_DISCONNECTED:
@@ -950,6 +1019,7 @@ class BleGatewayAdapter extends Adapter {
                                 allowGatt: this.gattAllowed.has(r.id),
                                 connections: this.radioGatt.countOf(r.id),
                             })),
+                            gateways: this.suppliers.info(),
                             subscribers: new Set([...this.subscriptions.values()].map(s => s.subscriberId)).size,
                             subscriptions: [...this.subscriptions.values()].map(s => ({
                                 subscriber: s.subscriberId,
@@ -1107,8 +1177,84 @@ class BleGatewayAdapter extends Adapter {
         reply({ ok: true });
     }
 
+    // ---- receivers of other adapters --------------------------------------
+
+    // `gateway:advertisements` of a supplier such as esphome.0 (see lib/suppliers.ts).
+    private async handleGatewayAdvertisements(obj: ioBroker.Message): Promise<void> {
+        const sender = instanceOf(obj.from);
+        const { response, id, advertisements, cameOnline } = this.suppliers.receive(sender, obj.message);
+        if (id) {
+            for (const adv of advertisements) {
+                this.dispatch(adv, id);
+            }
+        }
+        if (obj.callback) {
+            this.sendTo(obj.from, obj.command, response, obj.callback);
+        }
+        if (id && cameOnline) {
+            this.log.info(`Gateway ${id} delivers advertisements`);
+            // Its gateways go offline at once when the instance stops
+            await this.watchAlive(sender);
+            await this.supplierStates(this.suppliers.get(id)!);
+        }
+    }
+
+    private async suppliersGone(gone: GatewayInfo[], reason: string): Promise<void> {
+        for (const gateway of gone) {
+            this.log.info(`Gateway ${gateway.id} is offline (${reason})`);
+            await this.supplierStates(gateway);
+        }
+        for (const sender of new Set(gone.map(g => g.sender!))) {
+            await this.maybeUnwatch(sender);
+        }
+    }
+
+    // `gateways.<id>.connected`. "." and ":" of the id do not get into the object id (supplierObjectId).
+    private supplierStates(gateway: GatewayInfo): Promise<void> {
+        this.supplierWrites = this.supplierWrites.then(async () => {
+            if (this.stopping) {
+                return;
+            }
+            const objectId = `gateways.${supplierObjectId(gateway.id)}`;
+            try {
+                if (gateway.connected) {
+                    await this.extendObjectAsync(objectId, {
+                        type: 'channel',
+                        common: { name: gateway.id },
+                        native: { id: gateway.id, sender: gateway.sender },
+                    });
+                    await this.extendObjectAsync(`${objectId}.connected`, {
+                        type: 'state',
+                        common: {
+                            name: 'Connected',
+                            type: 'boolean',
+                            role: 'indicator.reachable',
+                            read: true,
+                            write: false,
+                            def: false,
+                        },
+                        native: {},
+                    });
+                }
+                await this.setStateAsync(`${objectId}.connected`, gateway.connected, true);
+                if (this.noController()) {
+                    await this.setStateAsync('info.connection', this.hasRemoteSource(), true);
+                }
+            } catch (e) {
+                this.log.debug(`Objects of gateway ${gateway.id}: ${(e as Error).message}`);
+            }
+        });
+        return this.supplierWrites;
+    }
+
+    // Without a controller of its own: whether anybody delivers advertisements.
+    private hasRemoteSource(): boolean {
+        return this.radios.size > 0 || this.suppliers.hasConnected();
+    }
+
     // Forget what the radios heard long ago (random addresses rotate).
     private pruneHeard(): void {
+        this.duplicates.prune();
         const limit = Date.now() - RADIO_HEARD_MS;
         for (const [address, radios] of this.heard) {
             for (const [radio, entry] of radios) {
@@ -1125,6 +1271,9 @@ class BleGatewayAdapter extends Adapter {
     // Why a radio cannot connect devices (or not one that needs a write and
     // subscribe in one step), or undefined if it can.
     private radioRefusal(radioId: string, writeAndSubscribe = false): string | undefined {
+        if (isSupplierId(radioId)) {
+            return `Gateway ${radioId} does not connect devices`;
+        }
         const radio = this.radios.get(radioId);
         if (!radio) {
             return `Radio ${radioId} is not connected`;
@@ -1165,9 +1314,9 @@ class BleGatewayAdapter extends Adapter {
             }
             return named;
         }
-        const choice = chooseRadio(this.heard.get(address), Date.now(), local, r =>
-            this.radioRefusal(r, writeAndSubscribe),
-        );
+        // Suppliers only deliver advertisements: that one heard the device must not end the wait for a radio
+        const heard = new Map([...(this.heard.get(address) || [])].filter(([radio]) => !isSupplierId(radio)));
+        const choice = chooseRadio(heard, Date.now(), local, r => this.radioRefusal(r, writeAndSubscribe));
         if (!('refusals' in choice)) {
             return choice.radio;
         }
@@ -1309,7 +1458,7 @@ class BleGatewayAdapter extends Adapter {
         }
         await this.setStateAsync('info.radios', this.radios.size, true);
         if (this.noController()) {
-            await this.setStateAsync('info.connection', this.radios.size > 0, true);
+            await this.setStateAsync('info.connection', this.hasRemoteSource(), true);
         }
     }
 
@@ -1496,7 +1645,7 @@ class BleGatewayAdapter extends Adapter {
         setup.complete();
 
         await this.watchAlive(subscriberId);
-        await this.setStateAsync('info.connection', this.noController() ? this.radios.size > 0 : true, true);
+        await this.setStateAsync('info.connection', this.noController() ? this.hasRemoteSource() : true, true);
         await this.updateInfoStates();
         this.log.info(`Subscribed ${key} (filter: ${JSON.stringify(filter)})`);
         reply({ ok: true, controller: this.noController() ? null : this.controllerInfo() });

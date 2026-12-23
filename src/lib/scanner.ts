@@ -33,6 +33,8 @@ export interface Advertisement {
     txPowerLevel?: number;
     serviceUuids?: string[];
     manufacturerData?: Buffer;
+    /** All manufacturer data blocks if there are several (noble keeps only the last one). */
+    manufacturerDataBlocks?: Buffer[];
     serviceData?: { uuid: string; data: Buffer }[];
 }
 

@@ -256,6 +256,14 @@
         "name": "Remote radios (apps that scan for the gateway)"
       },
       "native": {}
+    },
+    {
+      "_id": "gateways",
+      "type": "folder",
+      "common": {
+        "name": "Receivers of other adapters (e.g. ESPHome Bluetooth proxies)"
+      },
+      "native": {}
     }
   ]
 }

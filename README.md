@@ -38,8 +38,8 @@ Other adapters subscribe with a packet filter (MAC, service UUID, name prefix, m
 
 On the **Main settings** tab choose the **Bluetooth adapter** by MAC address
 (BD_ADDR — stable across reboots, unlike the `hciX` numbering), or **None** to
-use only remote radios (see below) — then the gateway needs no Bluetooth on
-the host at all. The **Diagnostics** tab offers a one-shot scan to verify the
+use only remote radios and receivers of other adapters (see below) — then the
+gateway needs no Bluetooth on the host at all. The **Diagnostics** tab offers a one-shot scan to verify the
 controller and a status button showing active subscriptions and radios.
 
 ## Remote radios
@@ -138,6 +138,50 @@ request; `gattAllowed` in the answer to the registration says whether the
 radio may connect devices at that moment. An app that gets `STALE` to the
 result of a `connect` drops the link it made.
 
+## Receivers of other adapters
+
+An adapter that receives advertisements through hardware of its own — ESPHome
+Bluetooth proxies, Shelly devices — can deliver them to the gateway with the
+protocol `ble-gateway/1`. All types are in `src/lib/gateway-protocol.ts`, which
+has no dependencies and can be copied. Of its messages the gateway accepts
+`gateway:advertisements`:
+
+```js
+sendTo('ble-gateway.0', 'gateway:advertisements', {
+    gatewayId: 'proxy-og',              // the receiver within your instance: 1–64 letters, digits, "_", "-", "."
+    items: [{                           // at most 500
+        address: 'a4:c1:38:12:34:56',
+        addressType: 'public',          // or 'random' or 'unknown' (default)
+        rssi: -67,
+        data: '<base64>',               // raw AD structures, optionally followed by those of the scan response
+        connectable: true               // optional
+    }]
+}, res => console.log(res));
+// { error: null, result: { accepted: 1, rejected: 0 } }   rejected = invalid items, skipped
+// { error: { code: 'INVALID_PAYLOAD', message: '…' } }    nothing was taken
+```
+
+- There is no registration: a receiver exists from its first message on. Its
+  name is `<instance>:<gatewayId>`, e.g. `esphome.0:proxy-og`; subscribers find
+  it in `radio`.
+- Send `items: []` when nothing was received for a while (every 30 s is fine):
+  a receiver without a message for 60 s is offline. When its instance stops, it
+  is offline at once.
+- `gateways.<id>.connected` shows each receiver. In the object id `.` and `:`
+  become `_` (`esphome_0_proxy-og`); a `gatewayId` with `_` or unusual dots gets
+  a hash appended, so that `a.b` and `a_b` do not share an object. The channel's
+  name is the full id. `getStatus` lists the receivers in `gateways`, with the
+  number of `advertisements` and `duplicates`.
+- **Several receivers, one packet**: the first copy is delivered at once. A copy
+  another receiver delivers within 1 s is dropped if it says nothing new (name,
+  UUIDs, TX power, service and manufacturer data). The signals are not lost:
+  `receivers` of the next packet lists every radio that heard the device in the
+  last 30 s. A receiver that hears a packet again delivers it again. The filter
+  only compares with receivers of other adapters: packets of remote radios (apps)
+  are never dropped, and the own controller and apps deliver next to each other
+  as before.
+- These receivers do not connect devices (GATT) yet.
+
 ## Message protocol (for adapter authors)
 
 Send these from your adapter with `this.sendTo('ble-gateway.0', command, payload, cb)`.
@@ -150,7 +194,7 @@ sendTo('ble-gateway.0', 'subscribe', {
         macs: ['aa:bb:cc:dd:ee:ff'],    // lowercased MACs (most common)
         serviceUuids: ['fff0'],         // any of these, advertised or as service data (short or long form)
         namePrefixes: ['Govee'],        // localName startsWith (case-insensitive)
-        manufacturerId: 0x004c          // company id (first 2 bytes of mfg data, LE)
+        manufacturerId: 0x004c          // company id (first 2 bytes, LE) of any manufacturer data block
     },
     minIntervalMs: 0                    // optional throttle per address; 0 = all
 }, res => console.log(res));           // { ok: true, controller: {…} }
@@ -185,15 +229,28 @@ Implement a `message` handler in your adapter. Binary fields arrive as **HEX str
     addressType: 'public',
     rssi: -67,
     ts: 1717000000000,
-    radio: 'local',                            // or the id of the remote radio that heard it (0.3.0)
+    radio: 'local',                            // or the id of the remote radio that heard it (0.3.0),
+                                               // or 'esphome.0:proxy-og' for a receiver of another adapter
+    receivers: [                               // only if a receiver of another adapter heard the device:
+        { radio: 'esphome.0:proxy-og', rssi: -58, ts: 1717000000000 }, // all radios of the last 30 s,
+        { radio: 'local', rssi: -67, ts: 1717000000000 }               // strongest first
+    ],
     connectable: true,
     localName: 'Govee_1234',
     txPowerLevel: -59,
     serviceUuids: ['fff0'],
     manufacturerData: '4c000215...',          // HEX
+    manufacturerDataBlocks: ['88ec...', '4c000215...'], // HEX, only if the advertisement has several blocks
     serviceData: [{ uuid: 'fff0', data: '...' }] // data = HEX
 }
 ```
+
+Some devices put several manufacturer data blocks into one advertisement: a Govee
+H5075 sends its measurement and then an iBeacon. `manufacturerData` is the last
+block, `manufacturerDataBlocks` has all of them in the order received. The filter
+`manufacturerId` matches any block, so use
+`packet.manufacturerDataBlocks ?? [packet.manufacturerData]` to find yours. The
+own controller only reports the last block (a limit of noble).
 
 ## GATT proxy
 
@@ -323,6 +380,7 @@ service UUID as plain string, like before.
 | `info.radios`        | number  | Connected remote radios                  |
 | `radios.<id>.connected` | boolean | A remote radio is registered          |
 | `radios.<id>.allowGatt` | boolean | The radio may connect devices (set by the user) |
+| `gateways.<id>.connected` | boolean | A receiver of another adapter delivers advertisements |
 
 ## Requirements
 
@@ -335,6 +393,10 @@ service UUID as plain string, like before.
    Placeholder for the next version (at the beginning of the line):
    ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements` (protocol `ble-gateway/1`). Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`, a packet several receivers heard only once, and the signal of all of them in `blePacket.receivers`. New states `gateways.<id>.connected`
+* (@SimonFischer04) Advertisements with several manufacturer data blocks (e.g. Govee H5075) keep all of them in `blePacket.manufacturerDataBlocks`, and the filter `manufacturerId` matches any of them
+
 ### 0.4.1 (2026-12-22)
 * (@Apollon77) Fixed a scan subscription that stayed active when the `unsubscribe` arrived while the `subscribe` waited for the Bluetooth controller
 * (@Apollon77) Fixed a failed `subscribe` that put back a subscription whose own `subscribe` had not finished

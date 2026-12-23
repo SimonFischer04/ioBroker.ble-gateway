@@ -3,7 +3,10 @@ export interface ParsedAdvertisementData {
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
+    /** The last manufacturer data block. */
     manufacturerData?: Buffer;
+    /** All manufacturer data blocks in the order received, only if there are several. */
+    manufacturerDataBlocks?: Buffer[];
     serviceData?: {
         uuid: string;
         data: Buffer;

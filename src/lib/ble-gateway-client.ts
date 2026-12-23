@@ -70,12 +70,22 @@ export interface BleGatewayPacket {
     addressType: string;
     rssi: number;
     ts: number;
+    /**
+     * Who heard it: "local" (the gateway's own controller), the id of a remote radio, or
+     * "<instance>:<gatewayId>" for a receiver of another adapter, e.g. "esphome.0:proxy-og".
+     */
+    radio?: string;
+    /** All radios that recently heard the device, strongest first. Only if a receiver of another adapter is among them. */
+    receivers?: { radio: string; rssi: number; ts: number }[];
     /** Whether the device accepts connections (advertising type). */
     connectable?: boolean;
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
+    /** The (last) manufacturer data block. */
     manufacturerData?: Buffer;
+    /** All manufacturer data blocks, only if the advertisement has several. */
+    manufacturerDataBlocks?: Buffer[];
     serviceData?: { uuid: string; data: Buffer }[];
 }
 
@@ -87,11 +97,14 @@ interface RawPacket {
     addressType: string;
     rssi: number;
     ts: number;
+    radio?: string;
+    receivers?: { radio: string; rssi: number; ts: number }[];
     connectable?: boolean;
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
     manufacturerData?: string | null;
+    manufacturerDataBlocks?: string[] | null;
     serviceData?: { uuid: string; data: string }[] | null;
 }
 
@@ -111,6 +124,10 @@ function isRawPacket(m: unknown): m is RawPacket {
         m.subscriptionId !== '' &&
         typeof m.address === 'string' &&
         isOptionalString(m.manufacturerData) &&
+        (m.manufacturerDataBlocks === undefined ||
+            m.manufacturerDataBlocks === null ||
+            (Array.isArray(m.manufacturerDataBlocks) &&
+                m.manufacturerDataBlocks.every(block => typeof block === 'string'))) &&
         (m.serviceData === undefined ||
             m.serviceData === null ||
             (Array.isArray(m.serviceData) &&
@@ -869,6 +886,7 @@ export class BleGatewayClient {
             addressType: raw.addressType,
             rssi: raw.rssi,
             ts: raw.ts,
+            radio: raw.radio,
             connectable: raw.connectable,
             localName: raw.localName,
             txPowerLevel: raw.txPowerLevel,
@@ -876,6 +894,12 @@ export class BleGatewayClient {
         };
         if (raw.manufacturerData) {
             out.manufacturerData = Buffer.from(raw.manufacturerData, 'hex');
+        }
+        if (raw.manufacturerDataBlocks) {
+            out.manufacturerDataBlocks = raw.manufacturerDataBlocks.map(block => Buffer.from(block, 'hex'));
+        }
+        if (raw.receivers) {
+            out.receivers = raw.receivers;
         }
         if (raw.serviceData) {
             out.serviceData = raw.serviceData.map(sd => ({ uuid: sd.uuid, data: Buffer.from(sd.data, 'hex') }));

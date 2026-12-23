@@ -345,7 +345,12 @@ export function parseRadioAdvertisements(payload: unknown): ParsedRadioAdvertise
     return { token, advertisements, rejected };
 }
 
-function parseItem(item: unknown): Advertisement | undefined {
+/**
+ * Validates one advertisement as a remote radio or a supplier (see suppliers.ts) sends it.
+ *
+ * @param item the item as received
+ */
+export function parseItem(item: unknown): Advertisement | undefined {
     if (item == null || typeof item !== 'object') {
         return undefined;
     }
