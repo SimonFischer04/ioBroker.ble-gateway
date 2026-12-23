@@ -1,7 +1,7 @@
 // Suppliers (adapters such as esphome or shelly): validation, online/offline, object
 // ids, the filter for packets several receivers deliver.
 const { expect } = require('chai');
-const { parseAdvertisementData } = require('../../build/lib/ad-parser');
+const { packetsOf, parseAdvertisementData } = require('../../build/lib/ad-parser');
 const { DuplicateFilter, DUPLICATE_WINDOW_MS } = require('../../build/lib/duplicate-filter');
 const {
     parseGatewayAdvertisements,
@@ -21,14 +21,22 @@ const IBEACON = '4c000215494e54454c4c495f524f434b535f48575075f2ff0c';
 const item = (extra = {}) => ({ address: ADDRESS, rssi: -67, data: ad(0xff, GOVEE).toString('base64'), ...extra });
 
 describe('ad-parser: several manufacturer data blocks', () => {
-    it('keeps all blocks of a Govee H5075, the last one as manufacturerData', () => {
-        const r = parseAdvertisementData(Buffer.concat([ad(0xff, GOVEE), ad(0xff, IBEACON)]));
-        expect(r.manufacturerData.toString('hex')).to.equal(IBEACON);
-        expect(r.manufacturerDataBlocks.map(b => b.toString('hex'))).to.deep.equal([GOVEE, IBEACON]);
+    it('makes one packet per block of a Govee H5075, in the order received', () => {
+        const name = Buffer.from('GVH5075');
+        const r = parseAdvertisementData(
+            Buffer.concat([ad(0xff, GOVEE), ad(0x09, name.toString('hex')), ad(0xff, IBEACON)]),
+        );
+        expect(packetsOf(r)).to.deep.equal([
+            { localName: 'GVH5075', manufacturerData: Buffer.from(GOVEE, 'hex') },
+            { localName: 'GVH5075', manufacturerData: Buffer.from(IBEACON, 'hex') },
+        ]);
     });
 
     it('adds nothing for a single block', () => {
-        expect(parseAdvertisementData(ad(0xff, GOVEE))).to.have.all.keys('manufacturerData');
+        const r = parseAdvertisementData(ad(0xff, GOVEE));
+        expect(r).to.have.all.keys('manufacturerData');
+        expect(packetsOf(r)).to.deep.equal([r]);
+        expect(packetsOf({})).to.deep.equal([{}]);
     });
 });
 

@@ -10,7 +10,6 @@
 // noble does not hand out the bytes the own controller received.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DuplicateFilter = exports.DUPLICATE_WINDOW_MS = void 0;
-exports.manufacturerBlocks = manufacturerBlocks;
 const uuid_1 = require("./uuid");
 /** Copies of one packet arrive within this time (receivers send in batches). */
 exports.DUPLICATE_WINDOW_MS = 1000;
@@ -23,12 +22,8 @@ function contentOf(adv) {
         adv.localName || '',
         (adv.serviceUuids || []).map(uuid_1.normalizeUuid),
         (adv.serviceData || []).map(sd => [(0, uuid_1.normalizeUuid)(sd.uuid), sd.data.toString('hex')]),
-        manufacturerBlocks(adv).map(block => block.toString('hex')),
+        adv.manufacturerData?.toString('hex') || '',
     ]);
-}
-/** All manufacturer data blocks of an advertisement, in the order received. */
-function manufacturerBlocks(adv) {
-    return adv.manufacturerDataBlocks || (adv.manufacturerData ? [adv.manufacturerData] : []);
 }
 class DuplicateFilter {
     delivered = new Map();
@@ -36,7 +31,7 @@ class DuplicateFilter {
      * Whether another receiver already delivered this packet. If not, it is
      * remembered as delivered.
      *
-     * @param adv the advertisement
+     * @param adv the packet, with one manufacturer data block (packetsOf)
      * @param radio who received it, as in `BlePacket.radio`
      * @param now the current time
      */

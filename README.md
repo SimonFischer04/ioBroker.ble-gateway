@@ -188,9 +188,9 @@ sendTo('ble-gateway.0', 'subscribe', {
         macs: ['aa:bb:cc:dd:ee:ff'],    // lowercased MACs (most common)
         serviceUuids: ['fff0'],         // any of these, advertised or as service data (short or long form)
         namePrefixes: ['Govee'],        // localName startsWith (case-insensitive)
-        manufacturerId: 0x004c          // company id (first 2 bytes, LE) of any manufacturer data block
+        manufacturerId: 0x004c          // company id (first 2 bytes of mfg data, LE)
     },
-    minIntervalMs: 0                    // optional throttle per address; 0 = all
+    minIntervalMs: 0                    // optional throttle per address and company id; 0 = all
 }, res => console.log(res));           // { ok: true, controller: {…} }
 ```
 All filter criteria are AND-combined; within a list the match is OR. An empty
@@ -234,7 +234,6 @@ Implement a `message` handler in your adapter. Binary fields arrive as **HEX str
     txPowerLevel: -59,
     serviceUuids: ['fff0'],
     manufacturerData: '4c000215...',          // HEX
-    manufacturerDataBlocks: ['88ec...', '4c000215...'], // HEX, only if the advertisement has several blocks
     serviceData: [{ uuid: 'fff0', data: '...' }] // data = HEX
 }
 ```
@@ -245,16 +244,14 @@ alike — the own controller, remote radios and receivers of other adapters. The
 signals are not lost: `receivers` of the next packet has them. A receiver that
 hears a packet again delivers it again, because the device repeated it. Name,
 UUIDs, service data and manufacturer data have to be equal. noble does not hand
-out the bytes the own controller received: it adds what earlier packets of the
-device said (e.g. the name) and has only the last manufacturer data block. Where
-that makes a difference, the packet counts as another one and goes out as well.
+out the bytes the own controller received, and adds what earlier packets of the
+device said (e.g. the name). Where that makes a difference, the packet counts as
+another one and goes out as well.
 
-Some devices put several manufacturer data blocks into one advertisement: a Govee
-H5075 sends its measurement and then an iBeacon. `manufacturerData` is the last
-block, `manufacturerDataBlocks` has all of them in the order received. The filter
-`manufacturerId` matches any block, so use
-`packet.manufacturerDataBlocks ?? [packet.manufacturerData]` to find yours. The
-own controller only reports the last block (a limit of noble).
+**Several manufacturer data blocks**: some devices send more than one, a Govee
+H5075 its measurement and an iBeacon. Each block is delivered as a packet of its
+own in `manufacturerData`, with everything else the advertisement says (name,
+UUIDs, service data) in each of them.
 
 ## GATT proxy
 
@@ -400,7 +397,7 @@ service UUID as plain string, like before.
 ### **WORK IN PROGRESS**
 * (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements` (protocol `ble-gateway/1`). Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`. New states `gateways.<id>.connected`
 * (@SimonFischer04) A packet that several receivers hear (own controller, remote radios, receivers of other adapters) is delivered only once. `blePacket.receivers` has the signal of all of them
-* (@SimonFischer04) Advertisements with several manufacturer data blocks (e.g. Govee H5075) keep all of them in `blePacket.manufacturerDataBlocks`, and the filter `manufacturerId` matches any of them
+* (@SimonFischer04) An advertisement with several manufacturer data blocks (e.g. Govee H5075: measurement and iBeacon) is delivered as one `blePacket` per block; before, all but the last block were lost. `minIntervalMs` applies per address and company id, so one block does not hold back the other
 
 ### 0.4.1 (2026-12-22)
 * (@Apollon77) Fixed a scan subscription that stayed active when the `unsubscribe` arrived while the `subscribe` waited for the Bluetooth controller

@@ -27,10 +27,8 @@ export interface BleGatewayPacket {
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
-    /** The (last) manufacturer data block. */
+    /** An advertisement with several manufacturer data blocks arrives as one packet per block. */
     manufacturerData?: Buffer;
-    /** All manufacturer data blocks, only if the advertisement has several. */
-    manufacturerDataBlocks?: Buffer[];
     serviceData?: {
         uuid: string;
         data: Buffer;

@@ -1,15 +1,13 @@
 import type { Advertisement } from './scanner';
 /** Copies of one packet arrive within this time (receivers send in batches). */
 export declare const DUPLICATE_WINDOW_MS = 1000;
-/** All manufacturer data blocks of an advertisement, in the order received. */
-export declare function manufacturerBlocks(adv: Advertisement): Buffer[];
 export declare class DuplicateFilter {
     private readonly delivered;
     /**
      * Whether another receiver already delivered this packet. If not, it is
      * remembered as delivered.
      *
-     * @param adv the advertisement
+     * @param adv the packet, with one manufacturer data block (packetsOf)
      * @param radio who received it, as in `BlePacket.radio`
      * @param now the current time
      */

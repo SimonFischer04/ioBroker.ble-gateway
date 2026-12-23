@@ -124,23 +124,46 @@ describe('suppliers in the adapter', () => {
         return items => message('web.0', 'radio:advertisements', { token: answer.token, items });
     }
 
-    it('distributes the packets to all matching subscribers', async () => {
+    it('distributes the packets to all matching subscribers, one per manufacturer data block', async () => {
         await subscribe('ble.0', { macs: [ADDRESS] });
         await subscribe('govee.0', { manufacturerId: 0xec88 });
         await subscribe('beacon.0', { manufacturerId: 0x004c });
         await subscribe('other.0', { manufacturerId: 0x0499 });
         const answer = await deliver('esphome.0', 'proxy-og', [h5075(-67, { addressType: 'unknown' }), {}]);
         expect(answer).to.deep.equal({ error: null, result: { accepted: 1, rejected: 1 } });
-        for (const to of ['ble.0', 'govee.0', 'beacon.0']) {
-            const [p, ...more] = packets(to);
-            expect(more, to).to.have.length(0);
+        const blocks = to => packets(to).map(p => p.manufacturerData);
+        expect(blocks('ble.0')).to.deep.equal([GOVEE, IBEACON]);
+        expect(blocks('govee.0')).to.deep.equal([GOVEE]);
+        expect(blocks('beacon.0')).to.deep.equal([IBEACON]);
+        expect(blocks('other.0')).to.deep.equal([]);
+        for (const p of packets('ble.0')) {
             expect(p.radio).to.equal('esphome.0:proxy-og');
             expect(p.addressType).to.equal('unknown');
-            expect(p.manufacturerData).to.equal(IBEACON);
-            expect(p.manufacturerDataBlocks).to.deep.equal([GOVEE, IBEACON]);
             expect(p.receivers.map(r => [r.radio, r.rssi])).to.deep.equal([['esphome.0:proxy-og', -67]]);
+            expect(p).to.not.have.property('manufacturerDataBlocks');
         }
-        expect(packets('other.0')).to.have.length(0);
+    });
+
+    it('applies minIntervalMs per address and company id', async () => {
+        const start = realNow();
+        Date.now = () => start;
+        await message('ble.0', 'subscribe', { subscriptionId: 's', filter: { macs: [ADDRESS] }, minIntervalMs: 5000 });
+        const block = hex => h5075(-60, { data: ad(0xff, hex).toString('base64') });
+        const got = () => packets('ble.0').map(p => p.manufacturerData);
+        // as one advertisement, then as advertisement and scan response one after another
+        await deliver('esphome.0', 'a', [h5075(-60)]);
+        expect(got()).to.deep.equal([GOVEE, IBEACON]);
+        Date.now = () => start + 4999;
+        await deliver('esphome.0', 'a', [h5075(-60), block(GOVEE), block(IBEACON)]);
+        expect(got()).to.have.length(2);
+        Date.now = () => start + 5000;
+        await deliver('esphome.0', 'a', [block(GOVEE), block(IBEACON)]);
+        expect(got()).to.deep.equal([GOVEE, IBEACON, GOVEE, IBEACON]);
+        // two blocks of one manufacturer in one advertisement belong together
+        const twice = Buffer.concat([ad(0xff, '4c0001'), ad(0xff, '4c0002')]).toString('base64');
+        Date.now = () => start + 10000;
+        await deliver('esphome.0', 'a', [h5075(-60, { data: twice })]);
+        expect(got().slice(4)).to.deep.equal(['4c0001', '4c0002']);
     });
 
     it('answers an invalid message with a code and a message', async () => {
@@ -154,9 +177,9 @@ describe('suppliers in the adapter', () => {
         await subscribe('ble.0', { macs: [ADDRESS] });
         await deliver('esphome.0', 'a', [h5075(-80)]);
         await deliver('esphome.0', 'b', [h5075(-50)]);
-        expect(packets('ble.0')).to.have.length(1);
+        expect(packets('ble.0')).to.have.length(2); // measurement and iBeacon
         await deliver('esphome.0', 'a', [h5075(-81)]);
-        const second = packets('ble.0')[1];
+        const second = packets('ble.0')[2];
         expect(second.radio).to.equal('esphome.0:a');
         expect(second.receivers.map(r => [r.radio, r.rssi])).to.deep.equal([
             ['esphome.0:b', -50],
@@ -240,8 +263,8 @@ describe('suppliers in the adapter', () => {
             await deliver('esphome.0', 'a', [h5075(-80)]);
             await tablet([h5075(-61)]);
             const got = packets('ble.0');
-            expect(got.map(p => p.radio)).to.deep.equal(['tablet', 'tablet']);
-            expect(got[1].receivers.map(r => [r.radio, r.rssi])).to.deep.equal([
+            expect(got.map(p => p.radio)).to.deep.equal(['tablet', 'tablet', 'tablet', 'tablet']);
+            expect(got[2].receivers.map(r => [r.radio, r.rssi])).to.deep.equal([
                 ['phone', -50],
                 ['tablet', -61],
                 ['esphome.0:a', -80],
@@ -253,7 +276,7 @@ describe('suppliers in the adapter', () => {
             const tablet = await registerApp('tablet');
             await deliver('esphome.0', 'a', [h5075(-80)]);
             await tablet([h5075(-60)]);
-            expect(packets('ble.0').map(p => p.radio)).to.deep.equal(['esphome.0:a']);
+            expect(packets('ble.0').map(p => p.radio)).to.deep.equal(['esphome.0:a', 'esphome.0:a']);
         });
 
         it('are still awaited for a gattConnect when only a supplier hears the device', async () => {

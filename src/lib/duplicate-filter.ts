@@ -29,13 +29,8 @@ function contentOf(adv: Advertisement): string {
         adv.localName || '',
         (adv.serviceUuids || []).map(normalizeUuid),
         (adv.serviceData || []).map(sd => [normalizeUuid(sd.uuid), sd.data.toString('hex')]),
-        manufacturerBlocks(adv).map(block => block.toString('hex')),
+        adv.manufacturerData?.toString('hex') || '',
     ]);
-}
-
-/** All manufacturer data blocks of an advertisement, in the order received. */
-export function manufacturerBlocks(adv: Advertisement): Buffer[] {
-    return adv.manufacturerDataBlocks || (adv.manufacturerData ? [adv.manufacturerData] : []);
 }
 
 export class DuplicateFilter {
@@ -45,7 +40,7 @@ export class DuplicateFilter {
      * Whether another receiver already delivered this packet. If not, it is
      * remembered as delivered.
      *
-     * @param adv the advertisement
+     * @param adv the packet, with one manufacturer data block (packetsOf)
      * @param radio who received it, as in `BlePacket.radio`
      * @param now the current time
      */

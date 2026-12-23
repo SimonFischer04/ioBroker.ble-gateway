@@ -23,7 +23,7 @@ export interface BleFilter {
     serviceUuids?: string[];
     /** Match if the advertised local name starts with any of these (case-insensitive). */
     namePrefixes?: string[];
-    /** Match if the company id (LE, first two bytes) of any manufacturer data block equals this. */
+    /** Match if the manufacturer company id (LE, first two bytes of manufacturerData) equals this. */
     manufacturerId?: number;
 }
 
@@ -58,13 +58,11 @@ export interface BlePacket {
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
-    /** HEX string of the raw manufacturer data, or undefined if none. */
-    manufacturerData?: string;
     /**
-     * HEX strings of all manufacturer data blocks in the order received, only if the
-     * advertisement has several. `manufacturerData` is the last of them.
+     * HEX string of the raw manufacturer data, or undefined if none. An advertisement with
+     * several manufacturer data blocks is delivered as one packet per block.
      */
-    manufacturerDataBlocks?: string[];
+    manufacturerData?: string;
     /** Service data entries, each `data` field is a HEX string. */
     serviceData?: { uuid: string; data: string }[];
 }
@@ -83,7 +81,10 @@ export interface SubscribePayload {
     /** Unique id per subscriber. Re-using an id replaces the previous subscription. */
     subscriptionId: string;
     filter: BleFilter;
-    /** Minimum delay (ms) between two packets for the same address on this subscription. 0 = deliver all. */
+    /**
+     * Minimum delay (ms) between two packets with the same address and manufacturer company id on
+     * this subscription. 0 = deliver all.
+     */
     minIntervalMs?: number;
 }
 
@@ -239,6 +240,6 @@ export interface Subscription {
     subscriptionId: string;
     filter: BleFilter;
     minIntervalMs: number;
-    /** Last delivery timestamp per lowercased address, for throttling. */
+    /** Last delivery timestamp per lowercased address and manufacturer company id, for throttling. */
     lastSent: Map<string, number>;
 }

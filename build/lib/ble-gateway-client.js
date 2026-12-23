@@ -71,10 +71,6 @@ function isRawPacket(m) {
         m.subscriptionId !== '' &&
         typeof m.address === 'string' &&
         isOptionalString(m.manufacturerData) &&
-        (m.manufacturerDataBlocks === undefined ||
-            m.manufacturerDataBlocks === null ||
-            (Array.isArray(m.manufacturerDataBlocks) &&
-                m.manufacturerDataBlocks.every(block => typeof block === 'string'))) &&
         (m.serviceData === undefined ||
             m.serviceData === null ||
             (Array.isArray(m.serviceData) &&
@@ -675,9 +671,6 @@ class BleGatewayClient {
         };
         if (raw.manufacturerData) {
             out.manufacturerData = Buffer.from(raw.manufacturerData, 'hex');
-        }
-        if (raw.manufacturerDataBlocks) {
-            out.manufacturerDataBlocks = raw.manufacturerDataBlocks.map(block => Buffer.from(block, 'hex'));
         }
         if (raw.receivers) {
             out.receivers = raw.receivers;

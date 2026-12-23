@@ -82,10 +82,8 @@ export interface BleGatewayPacket {
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
-    /** The (last) manufacturer data block. */
+    /** An advertisement with several manufacturer data blocks arrives as one packet per block. */
     manufacturerData?: Buffer;
-    /** All manufacturer data blocks, only if the advertisement has several. */
-    manufacturerDataBlocks?: Buffer[];
     serviceData?: { uuid: string; data: Buffer }[];
 }
 
@@ -104,7 +102,6 @@ interface RawPacket {
     txPowerLevel?: number;
     serviceUuids?: string[];
     manufacturerData?: string | null;
-    manufacturerDataBlocks?: string[] | null;
     serviceData?: { uuid: string; data: string }[] | null;
 }
 
@@ -124,10 +121,6 @@ function isRawPacket(m: unknown): m is RawPacket {
         m.subscriptionId !== '' &&
         typeof m.address === 'string' &&
         isOptionalString(m.manufacturerData) &&
-        (m.manufacturerDataBlocks === undefined ||
-            m.manufacturerDataBlocks === null ||
-            (Array.isArray(m.manufacturerDataBlocks) &&
-                m.manufacturerDataBlocks.every(block => typeof block === 'string'))) &&
         (m.serviceData === undefined ||
             m.serviceData === null ||
             (Array.isArray(m.serviceData) &&
@@ -894,9 +887,6 @@ export class BleGatewayClient {
         };
         if (raw.manufacturerData) {
             out.manufacturerData = Buffer.from(raw.manufacturerData, 'hex');
-        }
-        if (raw.manufacturerDataBlocks) {
-            out.manufacturerDataBlocks = raw.manufacturerDataBlocks.map(block => Buffer.from(block, 'hex'));
         }
         if (raw.receivers) {
             out.receivers = raw.receivers;

@@ -43,7 +43,8 @@ import {
     type RemoteRadio,
 } from './lib/radios';
 import { noWriteAndSubscribe, RadioGatt } from './lib/radio-gatt';
-import { DuplicateFilter, manufacturerBlocks } from './lib/duplicate-filter';
+import { packetsOf } from './lib/ad-parser';
+import { DuplicateFilter } from './lib/duplicate-filter';
 import { GatewayCommands, type GatewayInfo } from './lib/gateway-protocol';
 import { isSupplierId, SUPPLIER_CHECK_MS, supplierObjectId, SupplierRegistry } from './lib/suppliers';
 
@@ -240,6 +241,12 @@ function matchesPrefix(name: string, prefixes: string[]): boolean {
     }
     const lower = name.toLowerCase();
     return prefixes.some(p => lower.startsWith(p));
+}
+
+// What `minIntervalMs` applies to: a device can send blocks of several manufacturers in turn
+// (a Govee H5075 its measurement and an iBeacon), and one must not hold back the other.
+function throttleKey(adv: Advertisement): string {
+    return `${adv.address}/${adv.manufacturerData?.toString('hex', 0, 2) || ''}`;
 }
 
 function isEmptyFilter(f: BleFilter): boolean {
@@ -869,23 +876,25 @@ class BleGatewayAdapter extends Adapter {
         }
         const now = Date.now();
         // The same packet heard by several receivers goes out once, whoever they are
-        if (this.duplicates.isDuplicate(adv, radio, now)) {
+        const packets = packetsOf(adv).filter(p => !this.duplicates.isDuplicate(p, radio, now));
+        if (!packets.length) {
             this.suppliers.countDuplicate(radio);
             return;
         }
         const receivers = this.receiversOf(heard, now);
         for (const sub of this.subscriptions.values()) {
-            if (!this.matchFilter(sub.filter, adv)) {
-                continue;
-            }
-            if (sub.minIntervalMs > 0) {
-                const last = sub.lastSent.get(adv.address) || 0;
-                if (now - last < sub.minIntervalMs) {
-                    continue;
+            // All packets of one advertisement are checked before the first counts for minIntervalMs
+            const due = packets.filter(
+                p =>
+                    this.matchFilter(sub.filter, p) &&
+                    (!sub.minIntervalMs || now - (sub.lastSent.get(throttleKey(p)) || 0) >= sub.minIntervalMs),
+            );
+            for (const packet of due) {
+                if (sub.minIntervalMs) {
+                    sub.lastSent.set(throttleKey(packet), now);
                 }
-                sub.lastSent.set(adv.address, now);
+                this.deliver(sub, packet, now, radio, receivers);
             }
-            this.deliver(sub, adv, now, radio, receivers);
         }
     }
 
@@ -921,8 +930,8 @@ class BleGatewayAdapter extends Adapter {
             }
         }
         if (f.manufacturerId !== undefined) {
-            const wanted = f.manufacturerId;
-            if (!manufacturerBlocks(adv).some(md => md.length >= 2 && md.readUInt16LE(0) === wanted)) {
+            const md = adv.manufacturerData;
+            if (!md || md.length < 2 || md.readUInt16LE(0) !== f.manufacturerId) {
                 return false;
             }
         }
@@ -953,9 +962,6 @@ class BleGatewayAdapter extends Adapter {
         }
         if (adv.manufacturerData) {
             packet.manufacturerData = adv.manufacturerData.toString('hex');
-        }
-        if (adv.manufacturerDataBlocks) {
-            packet.manufacturerDataBlocks = adv.manufacturerDataBlocks.map(block => block.toString('hex'));
         }
         if (adv.serviceData) {
             packet.serviceData = adv.serviceData.map(sd => ({ uuid: sd.uuid, data: sd.data.toString('hex') }));
