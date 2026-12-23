@@ -169,10 +169,63 @@ sendTo('ble-gateway.0', 'gateway:advertisements', {
   become `_` (`esphome_0_proxy-og`); a `gatewayId` with `_` or unusual dots gets
   a hash appended, so that `a.b` and `a_b` do not share an object. The channel's
   name is the full id. `getStatus` lists the receivers in `gateways`, with the
-  number of `advertisements` and `duplicates`.
+  number of `advertisements` and `duplicates`, what they announced and their
+  open `connections`.
 - A packet that several receivers hear is delivered once, see
   [below](#receiving-packets--blepacket-gateway--your-adapter).
-- These receivers do not connect devices (GATT) yet.
+
+### GATT through a receiver of another adapter
+
+A receiver that can connect devices is announced by its adapter, about every
+30 s and whenever something changes (after 60 s without a message it is offline):
+
+```js
+sendTo('ble-gateway.0', 'gateway:announce', {
+    protocol: 'ble-gateway/1',
+    gateways: [{                        // at most 100
+        gatewayId: 'proxy-og',
+        connect: true,
+        freeSlots: 2,                   // optional: how many more connections it can open now
+        slotLimit: 3                    // optional: how many it can have at the same time
+    }]
+}, res => console.log(res));
+// { ok: true, protocol: 'ble-gateway/1', epoch: 1717000000000 }
+// { error: '…', code: 'UNSUPPORTED_PROTOCOL' | 'INVALID_PAYLOAD' }
+```
+
+The commands of the [GATT proxy](#gatt-proxy) then run through it, with the same
+answers and pushes. `gattConnect` chooses it like a remote radio, see above, but
+it needs no approval. A receiver without a free slot is passed over.
+`radio: 'esphome.0:proxy-og'` names one.
+
+The gateway sends these commands to the instance that announced the receiver.
+Each has `gatewayId` and `address`, and is answered with `{ ok: true, … }` or
+`{ error: '…', code }`. Values are base64, UUIDs have 128 bit or the short form:
+
+| Command | Also has | Answer also has |
+|---|---|---|
+| `gatt:connect` | `addressType` (`public` or `random`), `epoch` | `mtu` |
+| `gatt:getServices` | | `services: [{ uuid, handle, characteristics: [{ uuid, handle, properties, descriptors: [{ uuid, handle }] }] }]`, `properties` as bit mask of the Bluetooth specification |
+| `gatt:read` | `handle` | `data` |
+| `gatt:write` | `handle`, `data`, `withResponse` | |
+| `gatt:writeDescriptor` | `handle`, `data` | |
+| `gatt:subscribe` | `handle` | |
+| `gatt:disconnect` | | |
+
+```js
+sendTo('ble-gateway.0', 'gateway:notification', { gatewayId, address, handle, data });
+// a connection ended without gatt:disconnect; error: optional number of the reason
+sendTo('ble-gateway.0', 'gateway:connectionState', { gatewayId, address, connected: false, error });
+```
+
+- `gatt:subscribe` only makes the adapter pass notifications on. The gateway
+  writes the CCCD of the device itself, with `gatt:writeDescriptor`.
+- `epoch` is when the gateway started. With a new value, the connections opened
+  before belong to nobody: close them. The same goes for when the gateway stops
+  (`system.adapter.ble-gateway.0.alive`).
+- Descriptors cannot be read this way and `gattWriteAndSubscribe` is not
+  possible; both fail with an error. The `mtu` asked for in `gattConnect` is not
+  passed on, the answer has the one the receiver negotiated.
 
 ## Message protocol (for adapter authors)
 
@@ -396,6 +449,7 @@ service UUID as plain string, like before.
    ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+* (@SimonFischer04) GATT through the receivers of other adapters (e.g. ESPHome Bluetooth proxies): a receiver announced with `gateway:announce` connects devices for the gateway. `gattConnect` chooses it like a remote radio, or by name with `radio: '<instance>:<gatewayId>'`
 * (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements`. Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`. New states `gateways.<id>.connected`
 * (@SimonFischer04) A packet that several receivers hear (own controller, remote radios, receivers of other adapters) is delivered only once. `blePacket.receivers` has the signal of all of them
 * (@SimonFischer04) An advertisement with several manufacturer data blocks (e.g. Govee H5075: measurement and iBeacon) is delivered as one `blePacket` per block; before, all but the last block were lost. `minIntervalMs` applies per address and company id, so one block does not hold back the other

@@ -170,6 +170,7 @@ export declare const RADIO_PREFERENCE_DB = 10;
 export interface HeardEntry {
     rssi: number;
     ts: number;
+    addressType: string;
 }
 /** The choice for a gattConnect without `radio`. */
 export type RadioChoice = 
