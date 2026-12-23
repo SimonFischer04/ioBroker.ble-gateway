@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1264 604" width="1264" height="604" role="img" aria-labelledby="title">
+<title id="title">Bluetooth devices, receivers, ble-gateway and its subscribers</title>
+<style>
+text { font-family: Arial, Helvetica, 'Liberation Sans', sans-serif; fill: #1d2b2d }
+.t { font-size: 16px; font-weight: bold }
+.h { font-size: 15px; font-weight: bold; fill: #4c5b5e }
+.s { font-size: 14.5px; fill: #4c5b5e }
+.adv, .gatt, .dir { fill: none; stroke-width: 2.2 }
+.adv { stroke: #0f7b83 }
+.gatt { stroke: #a3123f; stroke-dasharray: 6 4 }
+.dir { stroke: #777777; stroke-dasharray: 2 4 }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f7b83"/></marker><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a3123f"/></marker><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#777777"/></marker></defs>
+<rect width="1264" height="604" rx="12" fill="#ffffff"/>
+<text x="24" y="88" class="h">Bluetooth devices</text>
+<text x="222" y="88" class="h">Receivers</text>
+<text x="470" y="88" class="h">Adapters in between</text>
+<text x="706" y="88" class="h">ioBroker.ble-gateway</text>
+<text x="1012" y="88" class="h">Subscribers</text>
+<path d="M24 36h44" class="adv" marker-end="url(#a)"/>
+<text x="80" y="41" class="s">Advertisements</text>
+<path d="M222 36h44" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<text x="278" y="41" class="s">GATT connection</text>
+<path d="M430 36h44" class="dir" marker-end="url(#d)"/>
+<text x="486" y="41" class="s">Direct mode: an adapter opens a controller itself, without ble-gateway</text>
+<rect x="24" y="104" width="150" height="424" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="38" y="131" class="t">Sensors …</text>
+<text x="38" y="153" class="s">BTHome, Xiaomi,</text>
+<text x="38" y="172" class="s">RuuviTag, Victron,</text>
+<text x="38" y="191" class="s">Mopeka …</text>
+<text x="38" y="210" class="s"></text>
+<text x="38" y="229" class="s">send</text>
+<text x="38" y="248" class="s">advertisements</text>
+<text x="38" y="267" class="s"></text>
+<text x="38" y="286" class="s"></text>
+<text x="38" y="305" class="s">Thermometers,</text>
+<text x="38" y="324" class="s">thermostats,</text>
+<text x="38" y="343" class="s">Matter devices …</text>
+<text x="38" y="362" class="s"></text>
+<text x="38" y="381" class="s">can be connected</text>
+<text x="38" y="400" class="s">as well</text>
+<rect x="222" y="104" width="200" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="236" y="131" class="t">ESP32 proxy</text>
+<text x="236" y="153" class="s">ESPHome bluetooth_proxy</text>
+<text x="236" y="172" class="s">(active: true for GATT)</text>
+<rect x="222" y="214" width="200" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="236" y="241" class="t">Shelly</text>
+<text x="236" y="263" class="s">as Bluetooth gateway</text>
+<rect x="222" y="324" width="200" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="236" y="351" class="t">Remote radio</text>
+<text x="236" y="373" class="s">app on tablet or phone,</text>
+<text x="236" y="392" class="s">GATT if allowed</text>
+<rect x="222" y="434" width="200" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="236" y="461" class="t">Bluetooth of the host</text>
+<text x="236" y="483" class="s">HCI controller (noble)</text>
+<rect x="470" y="104" width="190" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="484" y="131" class="t">ioBroker.esphome</text>
+<text x="484" y="153" class="s">gateway:advertisements,</text>
+<text x="484" y="172" class="s">gateway:announce,</text>
+<text x="484" y="191" class="s">gatt:*</text>
+<rect x="470" y="214" width="190" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="484" y="241" class="t">ioBroker.shelly</text>
+<text x="484" y="263" class="s">gateway:advertisements</text>
+<rect x="470" y="324" width="190" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="484" y="351" class="t">ioBroker.web</text>
+<text x="484" y="373" class="s">socket of the app,</text>
+<text x="484" y="392" class="s">radio:*</text>
+<rect x="706" y="104" width="260" height="424" rx="10" fill="#eef5f5" stroke="#1d2b2d" stroke-width="2.5"/>
+<text x="722" y="130" class="t">Transport only, no decoding</text>
+<rect x="720" y="144" width="232" height="86" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="734" y="171" class="t">Receive</text>
+<text x="734" y="193" class="s">the same packet format,</text>
+<text x="734" y="212" class="s">whoever heard the device</text>
+<rect x="720" y="242" width="232" height="124" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="734" y="269" class="t">Distribute advertisements</text>
+<text x="734" y="291" class="s">a packet heard by several</text>
+<text x="734" y="310" class="s">receivers goes out once,</text>
+<text x="734" y="329" class="s">filtered per subscriber:</text>
+<text x="734" y="348" class="s">subscribe → blePacket</text>
+<rect x="720" y="378" width="232" height="138" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="734" y="405" class="t">GATT proxy</text>
+<text x="734" y="427" class="s">chooses the receiver by</text>
+<text x="734" y="446" class="s">signal and free slots,</text>
+<text x="734" y="465" class="s">holds the connection:</text>
+<text x="734" y="484" class="s">gattConnect, gattRead … →</text>
+<text x="734" y="503" class="s">gattNotify, gattDisconnected</text>
+<rect x="1012" y="104" width="204" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="1026" y="131" class="t">ioBroker.ble</text>
+<text x="1026" y="153" class="s">decoder plugins: BTHome,</text>
+<text x="1026" y="172" class="s">Xiaomi, RuuviTag …</text>
+<rect x="1012" y="214" width="204" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="1026" y="241" class="t">ioBroker.victron-ble</text>
+<text x="1026" y="263" class="s">Victron devices</text>
+<rect x="1012" y="324" width="204" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="1026" y="351" class="t">ioBroker.mopeka</text>
+<text x="1026" y="373" class="s">Mopeka tank sensors</text>
+<rect x="1012" y="434" width="204" height="94" rx="10" fill="#ffffff" stroke="#b8c4c6" stroke-width="1.5"/>
+<text x="1026" y="461" class="t">Other adapters</text>
+<text x="1026" y="483" class="s">with the client helper</text>
+<path d="M174 138H219" class="adv" marker-end="url(#a)"/>
+<path d="M177 166H219" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M422 138H467" class="adv" marker-end="url(#a)"/>
+<path d="M660 138H703" class="adv" marker-end="url(#a)"/>
+<path d="M425 166H467" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M663 166H703" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M966 138H1009" class="adv" marker-end="url(#a)"/>
+<path d="M969 166H1009" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M174 262H219" class="adv" marker-end="url(#a)"/>
+<path d="M422 262H467" class="adv" marker-end="url(#a)"/>
+<path d="M660 262H703" class="adv" marker-end="url(#a)"/>
+<path d="M966 262H1009" class="adv" marker-end="url(#a)"/>
+<path d="M174 358H219" class="adv" marker-end="url(#a)"/>
+<path d="M177 386H219" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M422 358H467" class="adv" marker-end="url(#a)"/>
+<path d="M660 358H703" class="adv" marker-end="url(#a)"/>
+<path d="M425 386H467" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M663 386H703" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M966 372H1009" class="adv" marker-end="url(#a)"/>
+<path d="M174 468H219" class="adv" marker-end="url(#a)"/>
+<path d="M177 496H219" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M422 468H703" class="adv" marker-end="url(#a)"/>
+<path d="M425 496H703" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M966 468H1009" class="adv" marker-end="url(#a)"/>
+<path d="M969 496H1009" class="gatt" marker-start="url(#g)" marker-end="url(#g)"/>
+<path d="M320 528V560H1240V152H1219" class="dir" marker-end="url(#d)"/>
+<path d="M1240 262H1219" class="dir" marker-end="url(#d)"/>
+<path d="M1240 372H1219" class="dir" marker-end="url(#d)"/>
+<text x="336" y="582" class="s">ioBroker.ble, victron-ble and mopeka can open a controller of the host themselves. A controller serves only one adapter at a time.</text>
+</svg>

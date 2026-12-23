@@ -8,13 +8,24 @@ Other adapters subscribe with a packet filter (MAC, service UUID, name prefix, m
 
 ## How it works
 
-```
-  some-adapter.0 ──subscribe{macs:[…]}──▶ ┌───────────────┐
-  other-adapter.0 ─subscribe{uuid:[…]}──▶ │ ble-gateway.0 │──noble──▶ HCI controller
-                                           │ owns the BLE  │   (passive scan)
-  some-adapter.0  ◀──── 'blePacket' ────── │   controller  │
-  other-adapter.0 ◀──── 'blePacket' ────── └───────────────┘
-```
+![Architecture: receivers deliver to ble-gateway, which distributes advertisements and holds GATT connections for its subscribers](docs/architecture.svg)
+
+The gateway is only the transport: it receives, distributes and connects. What a
+packet means is up to the adapters that subscribe.
+
+| ble-gateway | ioBroker.ble and other subscribers |
+|---|---|
+| Manages the receivers: Bluetooth of the host, [remote radios](#remote-radios), [receivers of other adapters](#receivers-of-other-adapters) | Know only the name of a receiver (`radio`), not how it works |
+| Brings the packets of all receivers into one format, filters them per subscriber and drops the copies of other receivers | Decode the packets into states (temperature, battery …) |
+| Sends along who heard the device and how loud (`receivers`) | Derive presence or position from it |
+| Chooses the receiver for a [GATT connection](#gatt-proxy) and holds the connection | Decide when to read or write what |
+| Has states only for itself, its radios and gateways, no objects per device | Have the objects of the devices, their settings and keys |
+
+An ESPHome or Shelly device delivers as soon as its adapter supports the
+messages of [Receivers of other adapters](#receivers-of-other-adapters).
+
+ioBroker.ble, victron-ble and mopeka can also open a controller themselves. Give
+each controller to one adapter only: either the gateway or one of them.
 
 - First subscription → controller is opened and continuous scanning starts.
 - Last subscription gone → scanning stops (controller goes idle).
