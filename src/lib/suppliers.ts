@@ -1,9 +1,9 @@
 // Suppliers: other adapters (ioBroker.esphome, ioBroker.shelly, ...) that
 // receive BLE advertisements through hardware of their own and hand them to the
-// gateway with the protocol "ble-gateway/1" (of ioBroker.ble2).
+// gateway. The message is the one of ioBroker.ble2, the answer that of remote radios.
 //
 //   supplier → gateway  sendTo('ble-gateway.0', 'gateway:advertisements', { gatewayId, items })
-//                       ← { error: null, result: { accepted, rejected } } or { error: { code, message } }
+//                       ← { ok: true, accepted, rejected } or { error, code: 'INVALID_PAYLOAD' }
 //
 // There is no registration: a supplier's gateway exists from its first message
 // on. It is the sending instance and the gatewayId, "esphome.0:proxy-og" - that
@@ -13,7 +13,7 @@
 // instance that stops.
 
 import { createHash } from 'node:crypto';
-import { parseItems } from './radios';
+import { type InvalidPayload, parseItems } from './radios';
 import type { Advertisement } from './scanner';
 import type { GatewayAdvertisementsAnswer } from '../types';
 
@@ -67,10 +67,8 @@ interface SupplierEntry extends GatewayInfo {
     lastMessage: number;
 }
 
-type InvalidMessage = Extract<GatewayAdvertisementsAnswer, { error: object }>;
-
-function invalid(message: string): InvalidMessage {
-    return { error: { code: 'INVALID_PAYLOAD', message } };
+function invalid(error: string): InvalidPayload {
+    return { error, code: 'INVALID_PAYLOAD' };
 }
 
 /**
@@ -88,7 +86,7 @@ export function isSupplierId(radio: string): boolean {
  *
  * @param payload the message as received
  */
-export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | InvalidMessage {
+export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | InvalidPayload {
     if (payload == null || typeof payload !== 'object') {
         return invalid('The message must be an object');
     }
@@ -97,7 +95,7 @@ export function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdver
         return invalid('"gatewayId" must consist of 1 to 64 letters, digits, "_", "-" or "."');
     }
     const parsed = parseItems(items);
-    return 'error' in parsed ? invalid(parsed.error) : { gatewayId, ...parsed };
+    return 'error' in parsed ? parsed : { gatewayId, ...parsed };
 }
 
 /** Knows the gateways of all suppliers that sent something since the adapter started. */
@@ -151,10 +149,7 @@ export class SupplierRegistry {
             gateway.advertisements += parsed.advertisements.length;
         }
         return {
-            response: {
-                error: null,
-                result: { accepted: parsed.advertisements.length, rejected: parsed.rejected },
-            },
+            response: { ok: true, accepted: parsed.advertisements.length, rejected: parsed.rejected },
             id,
             advertisements: parsed.advertisements,
             cameOnline,

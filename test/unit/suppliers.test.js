@@ -71,9 +71,9 @@ describe('gateway:advertisements', () => {
         it(`refuses a message with ${what}`, () => {
             const { response, id } = new SupplierRegistry().receive('esphome.0', payload);
             expect(id).to.equal(undefined);
-            expect(response).to.have.all.keys('error');
-            expect(response.error.code).to.equal('INVALID_PAYLOAD');
-            expect(response.error.message).to.be.a('string').and.not.equal('');
+            expect(response).to.have.all.keys('error', 'code');
+            expect(response.code).to.equal('INVALID_PAYLOAD');
+            expect(response.error).to.be.a('string').and.not.equal('');
         });
     }
 });
@@ -84,7 +84,7 @@ describe('SupplierRegistry', () => {
         const first = reg.receive('esphome.0', { gatewayId: 'proxy-og', items: [item()] }, 1000);
         expect(first.id).to.equal('esphome.0:proxy-og');
         expect(first.cameOnline).to.equal(true);
-        expect(first.response).to.deep.equal({ error: null, result: { accepted: 1, rejected: 0 } });
+        expect(first.response).to.deep.equal({ ok: true, accepted: 1, rejected: 0 });
         expect(reg.receive('esphome.0', { gatewayId: 'proxy-og', items: [] }, 2000).cameOnline).to.equal(false);
         expect(reg.info()).to.deep.equal([
             {

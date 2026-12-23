@@ -90,6 +90,11 @@ export interface ParsedRadioAdvertisements {
     /** Items skipped because they were invalid. */
     rejected: number;
 }
+/** A message that was refused as a whole. */
+export interface InvalidPayload {
+    error: string;
+    code: 'INVALID_PAYLOAD';
+}
 export interface RadioError {
     error: string;
     code: 'INVALID_PAYLOAD' | 'UNREGISTERED';
@@ -152,7 +157,7 @@ export declare function parseRadioAdvertisements(payload: unknown): ParsedRadioA
  *
  * @param items the `items` as received
  */
-export declare function parseItems(items: unknown): Omit<ParsedRadioAdvertisements, 'token'> | RadioError;
+export declare function parseItems(items: unknown): Omit<ParsedRadioAdvertisements, 'token'> | InvalidPayload;
 /** A radio is a candidate for gattConnect if it heard the device this recently. */
 export declare const RADIO_HEARD_MS = 30000;
 /**

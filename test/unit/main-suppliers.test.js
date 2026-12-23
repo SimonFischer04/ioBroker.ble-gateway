@@ -130,7 +130,7 @@ describe('suppliers in the adapter', () => {
         await subscribe('beacon.0', { manufacturerId: 0x004c });
         await subscribe('other.0', { manufacturerId: 0x0499 });
         const answer = await deliver('esphome.0', 'proxy-og', [h5075(-67, { addressType: 'unknown' }), {}]);
-        expect(answer).to.deep.equal({ error: null, result: { accepted: 1, rejected: 1 } });
+        expect(answer).to.deep.equal({ ok: true, accepted: 1, rejected: 1 });
         const blocks = to => packets(to).map(p => p.manufacturerData);
         expect(blocks('ble.0')).to.deep.equal([GOVEE, IBEACON]);
         expect(blocks('govee.0')).to.deep.equal([GOVEE]);
@@ -168,8 +168,8 @@ describe('suppliers in the adapter', () => {
 
     it('answers an invalid message with a code and a message', async () => {
         const answer = await message('esphome.0', 'gateway:advertisements', { gatewayId: 'a:b', items: [] });
-        expect(answer.error.code).to.equal('INVALID_PAYLOAD');
-        expect(answer.error.message).to.be.a('string');
+        expect(answer.code).to.equal('INVALID_PAYLOAD');
+        expect(answer.error).to.be.a('string');
         expect(adapter.objects.size).to.equal(0);
     });
 

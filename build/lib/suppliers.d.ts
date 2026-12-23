@@ -1,3 +1,4 @@
+import { type InvalidPayload } from './radios';
 import type { Advertisement } from './scanner';
 import type { GatewayAdvertisementsAnswer } from '../types';
 /** Advertisements of a supplier (supplier → gateway). */
@@ -38,9 +39,6 @@ export interface GatewayInfo {
     /** How many of them were skipped because another receiver delivered the same packet first. */
     duplicates: number;
 }
-type InvalidMessage = Extract<GatewayAdvertisementsAnswer, {
-    error: object;
-}>;
 /**
  * Whether a radio (see `BlePacket.radio`) is the gateway of a supplier.
  *
@@ -53,7 +51,7 @@ export declare function isSupplierId(radio: string): boolean;
  *
  * @param payload the message as received
  */
-export declare function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | InvalidMessage;
+export declare function parseGatewayAdvertisements(payload: unknown): ParsedGatewayAdvertisements | InvalidPayload;
 /** Knows the gateways of all suppliers that sent something since the adapter started. */
 export declare class SupplierRegistry {
     private readonly gateways;
@@ -87,4 +85,3 @@ export declare class SupplierRegistry {
  * @param id full id of the gateway
  */
 export declare function supplierObjectId(id: string): string;
-export {};

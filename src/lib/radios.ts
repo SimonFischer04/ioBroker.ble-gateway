@@ -134,6 +134,12 @@ export interface ParsedRadioAdvertisements {
     rejected: number;
 }
 
+/** A message that was refused as a whole. */
+export interface InvalidPayload {
+    error: string;
+    code: 'INVALID_PAYLOAD';
+}
+
 export interface RadioError {
     error: string;
     code: 'INVALID_PAYLOAD' | 'UNREGISTERED';
@@ -332,7 +338,7 @@ export function parseRadioAdvertisements(payload: unknown): ParsedRadioAdvertise
  *
  * @param items the `items` as received
  */
-export function parseItems(items: unknown): Omit<ParsedRadioAdvertisements, 'token'> | RadioError {
+export function parseItems(items: unknown): Omit<ParsedRadioAdvertisements, 'token'> | InvalidPayload {
     if (!Array.isArray(items)) {
         return { error: '"items" must be an array', code: 'INVALID_PAYLOAD' };
     }

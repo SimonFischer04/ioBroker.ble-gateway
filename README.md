@@ -141,8 +141,8 @@ result of a `connect` drops the link it made.
 ## Receivers of other adapters
 
 An adapter that receives advertisements through hardware of its own — ESPHome
-Bluetooth proxies, Shelly devices — can deliver them to the gateway with the
-protocol `ble-gateway/1`: they send `gateway:advertisements`:
+Bluetooth proxies, Shelly devices — can deliver them to the gateway with
+`gateway:advertisements`:
 
 ```js
 sendTo('ble-gateway.0', 'gateway:advertisements', {
@@ -155,8 +155,8 @@ sendTo('ble-gateway.0', 'gateway:advertisements', {
         connectable: true               // optional
     }]
 }, res => console.log(res));
-// { error: null, result: { accepted: 1, rejected: 0 } }   rejected = invalid items, skipped
-// { error: { code: 'INVALID_PAYLOAD', message: '…' } }    nothing was taken
+// { ok: true, accepted: 1, rejected: 0 }     rejected = invalid items, skipped
+// { error: '…', code: 'INVALID_PAYLOAD' }    nothing was taken
 ```
 
 - There is no registration: a receiver exists from its first message on. Its
@@ -396,7 +396,7 @@ service UUID as plain string, like before.
    ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements` (protocol `ble-gateway/1`). Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`. New states `gateways.<id>.connected`
+* (@SimonFischer04) Other adapters (e.g. for ESPHome Bluetooth proxies) can deliver the advertisements they receive with `gateway:advertisements`. Subscribers get them with `blePacket.radio` = `<instance>:<gatewayId>`. New states `gateways.<id>.connected`
 * (@SimonFischer04) A packet that several receivers hear (own controller, remote radios, receivers of other adapters) is delivered only once. `blePacket.receivers` has the signal of all of them
 * (@SimonFischer04) An advertisement with several manufacturer data blocks (e.g. Govee H5075: measurement and iBeacon) is delivered as one `blePacket` per block; before, all but the last block were lost. `minIntervalMs` applies per address and company id, so one block does not hold back the other
 * (@SimonFischer04) The own controller delivers an advertisement and its scan response separately; before, the manufacturer data of the scan response replaced the one of the advertisement (e.g. the measurement of a Govee H5075). Subscribers without `minIntervalMs` get more packets
