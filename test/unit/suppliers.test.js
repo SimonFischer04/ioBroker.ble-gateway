@@ -94,6 +94,7 @@ describe('SupplierRegistry', () => {
                 lastAdvertisement: 1000,
                 advertisements: 1,
                 duplicates: 0,
+                connect: false,
             },
         ]);
     });

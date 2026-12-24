@@ -31,10 +31,13 @@
 // Every connection belongs to the instance that opened it, as in the GATT
 // proxy. The operations of one connection never overlap; one connect at a
 // time per radio. A radio that goes takes its connections with it.
+//
+// The receivers of other adapters get the same commands, see supplier-gatt.ts.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RadioGatt = exports.RADIO_CONNECT_EXTRA_MS = exports.RADIO_OP_TIMEOUT_MS = exports.RADIO_CONNECTION_PREFIX = void 0;
 exports.noWriteAndSubscribe = noWriteAndSubscribe;
 const uuid_1 = require("./uuid");
+const suppliers_1 = require("./suppliers");
 /** Prefix of the ids of connections through a radio. */
 exports.RADIO_CONNECTION_PREFIX = 'rgatt';
 /** An operation through a radio: the gateway's 5 s plus the way over socket and Wi-Fi. */
@@ -503,7 +506,9 @@ class RadioGatt {
 exports.RadioGatt = RadioGatt;
 /** Why a radio cannot serve a connection that needs `gattWriteAndSubscribe`. */
 function noWriteAndSubscribe(radioId) {
-    return `Radio ${radioId} cannot write and subscribe in one step (its app is too old for Matter devices)`;
+    return (0, suppliers_1.isSupplierId)(radioId)
+        ? `Gateway ${radioId} cannot write and subscribe in one step`
+        : `Radio ${radioId} cannot write and subscribe in one step (its app is too old for Matter devices)`;
 }
 function hexOf(value) {
     const s = typeof value === 'string' ? value : '';
