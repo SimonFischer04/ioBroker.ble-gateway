@@ -11,11 +11,23 @@ export interface BleGatewayPacket {
     addressType: string;
     rssi: number;
     ts: number;
+    /**
+     * Who heard it: "local" (the gateway's own controller), the id of a remote radio, or
+     * "<instance>:<gatewayId>" for a receiver of another adapter, e.g. "esphome.0:proxy-og".
+     */
+    radio?: string;
+    /** All radios that recently heard the device, strongest first. A packet several of them heard is delivered once. */
+    receivers?: {
+        radio: string;
+        rssi: number;
+        ts: number;
+    }[];
     /** Whether the device accepts connections (advertising type). */
     connectable?: boolean;
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
+    /** An advertisement with several manufacturer data blocks arrives as one packet per block. */
     manufacturerData?: Buffer;
     serviceData?: {
         uuid: string;

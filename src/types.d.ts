@@ -42,19 +42,38 @@ export interface BlePacket {
     ts: number;
     /**
      * Which radio heard it: "local" for the gateway's own controller, otherwise
-     * the id of a remote radio (an app that registered as one). Gateways before
-     * 0.3.0 do not send it.
+     * the id of a remote radio (an app that registered as one) or
+     * "<instance>:<gatewayId>" for a receiver of another adapter, e.g.
+     * "esphome.0:proxy-og". Gateways before 0.3.0 do not send it.
      */
     radio?: string;
+    /**
+     * Every radio that heard the device in the last 30 s with the signal it
+     * measured last, strongest first. A packet several radios heard is delivered
+     * once, so this is where the signal of the others is.
+     */
+    receivers?: BleReceiver[];
     /** Whether the device accepts connections (advertising type). */
     connectable?: boolean;
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
-    /** HEX string of the raw manufacturer data, or undefined if none. */
+    /**
+     * HEX string of the raw manufacturer data, or undefined if none. An advertisement with
+     * several manufacturer data blocks is delivered as one packet per block.
+     */
     manufacturerData?: string;
     /** Service data entries, each `data` field is a HEX string. */
     serviceData?: { uuid: string; data: string }[];
+}
+
+/** A radio that heard a device, see `BlePacket.receivers`. */
+export interface BleReceiver {
+    /** As in `BlePacket.radio`. */
+    radio: string;
+    rssi: number;
+    /** Date.now() when it last heard the device. */
+    ts: number;
 }
 
 /** Payload of a `subscribe` message (subscriber → gateway). */
@@ -62,7 +81,10 @@ export interface SubscribePayload {
     /** Unique id per subscriber. Re-using an id replaces the previous subscription. */
     subscriptionId: string;
     filter: BleFilter;
-    /** Minimum delay (ms) between two packets for the same address on this subscription. 0 = deliver all. */
+    /**
+     * Minimum delay (ms) between two packets with the same address and manufacturer company id on
+     * this subscription. 0 = deliver all.
+     */
     minIntervalMs?: number;
 }
 
@@ -70,6 +92,30 @@ export interface SubscribePayload {
 export interface UnsubscribePayload {
     subscriptionId?: string;
 }
+
+/** Payload of `gateway:advertisements`: what a receiver of another adapter heard. */
+export interface GatewayAdvertisementsPayload {
+    /** The receiver within the sending instance: 1 to 64 letters, digits, "_", "-" or ".". */
+    gatewayId: string;
+    /** At most 500. Empty: nothing heard, but still there. */
+    items: {
+        /** MAC address, e.g. "a4:c1:38:12:34:56". */
+        address: string;
+        /** Default "unknown". */
+        addressType?: 'public' | 'random' | 'unknown';
+        /** Signal strength in dBm. */
+        rssi: number;
+        /** The raw AD structures in base64, optionally followed by those of the scan response. */
+        data: string;
+        /** Whether the device accepts connections, if known. */
+        connectable?: boolean;
+    }[];
+}
+
+/** Answer of `gateway:advertisements`. `rejected` items were invalid and skipped. */
+export type GatewayAdvertisementsAnswer =
+    | { ok: true; accepted: number; rejected: number }
+    | { error: string; code: 'INVALID_PAYLOAD' };
 
 // ---- GATT proxy -------------------------------------------------------------
 // Binary values travel as HEX strings, UUIDs in short/normalized form ("fff1").
@@ -218,6 +264,6 @@ export interface Subscription {
     subscriptionId: string;
     filter: BleFilter;
     minIntervalMs: number;
-    /** Last delivery timestamp per lowercased address, for throttling. */
+    /** Last delivery timestamp per lowercased address and manufacturer company id, for throttling. */
     lastSent: Map<string, number>;
 }

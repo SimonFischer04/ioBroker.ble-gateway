@@ -6,13 +6,16 @@
 //
 // The payload may be the advertisement and the scan response concatenated.
 // Malformed trailing data is ignored, everything parsed up to that point is
-// returned. Like noble, the last manufacturer data block wins and both name
-// types set `localName`.
+// returned. Like noble, the last manufacturer data block is `manufacturerData`
+// and both name types set `localName`. Unlike noble, the other manufacturer data
+// blocks are not lost (a Govee H5075 sends its measurement, then an iBeacon):
+// packetsOf() makes one packet of each.
 //
-// The same parser as ioBroker.ble's `src/lib/ad-parser.ts` (from ioBroker.ble2,
-// MIT), so one sender gets the same result from all three adapters.
+// From ioBroker.ble2's `src/lib/ad-parser.ts` (MIT), as is the one of ioBroker.ble.
+// ioBroker.ble has only the last block.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.parseAdvertisementData = parseAdvertisementData;
+exports.packetsOf = packetsOf;
 /**
  * Parses the AD structures of an advertisement.
  *
@@ -23,7 +26,7 @@ function parseAdvertisementData(raw) {
     const serviceData = [];
     let localName;
     let txPowerLevel;
-    let manufacturerData;
+    const manufacturerBlocks = [];
     let offset = 0;
     while (offset < raw.length) {
         const length = raw[offset];
@@ -71,7 +74,7 @@ function parseAdvertisementData(raw) {
                 break;
             case 0xff: // Manufacturer specific data
                 // Copy, so the result does not keep the whole input alive
-                manufacturerData = Buffer.from(data);
+                manufacturerBlocks.push(Buffer.from(data));
                 break;
         }
     }
@@ -85,13 +88,29 @@ function parseAdvertisementData(raw) {
     if (serviceUuids.length) {
         result.serviceUuids = serviceUuids;
     }
-    if (manufacturerData) {
-        result.manufacturerData = manufacturerData;
+    if (manufacturerBlocks.length) {
+        result.manufacturerData = manufacturerBlocks[manufacturerBlocks.length - 1];
+    }
+    if (manufacturerBlocks.length > 1) {
+        result.manufacturerDataBlocks = manufacturerBlocks;
     }
     if (serviceData.length) {
         result.serviceData = serviceData;
     }
     return result;
+}
+/**
+ * The packets subscribers get for a received advertisement: one per manufacturer data
+ * block, in the order received, each with everything else the advertisement says. A
+ * subscriber then finds its block in `manufacturerData`, wherever it stood.
+ *
+ * @param adv the advertisement as received
+ */
+function packetsOf(adv) {
+    const { manufacturerDataBlocks, ...packet } = adv;
+    return manufacturerDataBlocks
+        ? manufacturerDataBlocks.map(manufacturerData => ({ ...packet, manufacturerData }))
+        : [packet];
 }
 // UUIDs are transmitted in little endian, the string form is big endian, in
 // lower case without dashes ("fe95", "0000fe9500001000800000805f9b34fb").

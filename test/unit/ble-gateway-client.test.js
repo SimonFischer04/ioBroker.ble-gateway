@@ -81,6 +81,18 @@ describe('BleGatewayClient', () => {
         expect(packets[0].serviceData[0].data).to.deep.equal(Buffer.from('0102', 'hex'));
     });
 
+    it('hands on the radio and the receivers', async () => {
+        const fake = fakeAdapter();
+        answerAll(fake);
+        const client = new BleGatewayClient(fake.adapter);
+        const packets = [];
+        await client.subscribe('s1', {}, p => packets.push(p));
+        const receivers = [{ radio: 'esphome.0:proxy-og', rssi: -50, ts: 1 }];
+        client.handleMessage(packet('s1', { radio: 'esphome.0:proxy-og', receivers }));
+        expect(packets[0].radio).to.equal('esphome.0:proxy-og');
+        expect(packets[0].receivers).to.deep.equal(receivers);
+    });
+
     it('drops invalid GATT messages', () => {
         const fake = fakeAdapter();
         const client = new BleGatewayClient(fake.adapter);

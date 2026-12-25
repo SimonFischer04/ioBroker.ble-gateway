@@ -70,11 +70,19 @@ export interface BleGatewayPacket {
     addressType: string;
     rssi: number;
     ts: number;
+    /**
+     * Who heard it: "local" (the gateway's own controller), the id of a remote radio, or
+     * "<instance>:<gatewayId>" for a receiver of another adapter, e.g. "esphome.0:proxy-og".
+     */
+    radio?: string;
+    /** All radios that recently heard the device, strongest first. A packet several of them heard is delivered once. */
+    receivers?: { radio: string; rssi: number; ts: number }[];
     /** Whether the device accepts connections (advertising type). */
     connectable?: boolean;
     localName?: string;
     txPowerLevel?: number;
     serviceUuids?: string[];
+    /** An advertisement with several manufacturer data blocks arrives as one packet per block. */
     manufacturerData?: Buffer;
     serviceData?: { uuid: string; data: Buffer }[];
 }
@@ -87,6 +95,8 @@ interface RawPacket {
     addressType: string;
     rssi: number;
     ts: number;
+    radio?: string;
+    receivers?: { radio: string; rssi: number; ts: number }[];
     connectable?: boolean;
     localName?: string;
     txPowerLevel?: number;
@@ -869,6 +879,7 @@ export class BleGatewayClient {
             addressType: raw.addressType,
             rssi: raw.rssi,
             ts: raw.ts,
+            radio: raw.radio,
             connectable: raw.connectable,
             localName: raw.localName,
             txPowerLevel: raw.txPowerLevel,
@@ -876,6 +887,9 @@ export class BleGatewayClient {
         };
         if (raw.manufacturerData) {
             out.manufacturerData = Buffer.from(raw.manufacturerData, 'hex');
+        }
+        if (raw.receivers) {
+            out.receivers = raw.receivers;
         }
         if (raw.serviceData) {
             out.serviceData = raw.serviceData.map(sd => ({ uuid: sd.uuid, data: Buffer.from(sd.data, 'hex') }));
